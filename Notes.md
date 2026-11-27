@@ -27,16 +27,21 @@
  - Continue to use subsetted files
 
 #### Next:
- - Ask OpenCode to create a py routine to compare time series of each variable.
+ - Ask OpenCode to create a py routine to compare time series of each variable - DONE
  - Go one product at a time and create a plot of time series, differences
  - Ask OC for guidance; like the best way to compare outputs from different sensors
+ - What is the best way to show differences between sensors in each region?
+ - Tables? Plots?
 
 
-
-#### Future (for NRT dashboard files)
-2. Use PY script(s) for full automated Level-2 OC processing for dashboards
- - Need to ask OpenCode for this after MBON meeting
- - Will need to call gpt, output L3 files, make 8D and MO composites at 1-km and create climatologies, calculate anoms
- - Then need to automate the whole thing w/chron
- - Will need to then move copy to ERDDAP server
- - SHould we run this locally or on the server?
+#### UPDATE ON 11/27/26
+1. ~/DB_files/DB_vpy now has AI-generated code to recreate the dashboard processing on manglillo
+2. L2 files are in the same directories
+3. L3_1D files are new; now using l2bin/l3mapgen scheme
+ - We will have some missing pixels due to interpolation method (no smearing at the edge of scenes)
+ - Output products are the same (mean, climatology, anomaly)
+4. Now using 8D and MO means for all products
+5. Straylight mask applied for all composite products (not L3_1D)
+6. Should be automated with a daily diagnostic email and copy to dune (ERDDAP)
+7. Have ordered an 18TB HDD for seashell(?). Should all processing move here and keep a b/u on pgs?
+8. 
