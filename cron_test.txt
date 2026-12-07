@@ -1,0 +1,65 @@
+################ OC_PROCESS_vPY (DB_vpy) — draft crontab, NOT installed ################
+# Purpose: automation plan for the python dashboard processing scheme (DB_vpy_Outline.md)
+# Install later with:  crontab cron_test.txt     (or merge entries into the working crontab)
+# All logs go to /srv/yin/dotis/DB_files/DB_vpy/work/logs/
+#
+# Scheduling notes:
+#  - L2 fetches run BEFORE the L3 processing so the previous day's granules are present.
+#  - The monthly job replaces NRT with FINAL data as reprocessing becomes available
+#    (final lags ~5-6 months behind; NRT covers the gap until then).
+#  - SST4 chain will use l2bin qual_max=1 (equivalent to the gpt xml rule qual_sst4 < 2).
+#
+# ACTIVATION GATE: do not install until the sequencer finishes
+# (MODIS OC rebuild -> subsets -> SST4 -> PACE -> S3 -> SEUS) and the
+# 2003-2022 climatologies are built.
+
+# --- Nightly (12:00 UTC): the full dashboard chain for one stream, all steps
+#     in one wrapper (fetch NRT -> freshness gate -> daily L3 for the last 3
+#     days -> daily clim/anom -> subsets -> 8D composite on window end ->
+#     monthly composite on month end -> location TS update):
+#     scripts/nightly_update.sh. Climatologies are NOT rebuilt nightly.
+#     12:00 UTC = ~12+ h after the preceding UTC day ends, so the latest L2
+#     granules are posted before we fetch; the 3-day self-heal catches any
+#     late posters on subsequent nights anyway.
+0 12 * * * cd /srv/yin/dotis/DB_files/DB_vpy && bash scripts/nightly_update.sh >> work/logs/nightly.log 2>&1
+
+# --- Daily (08:30): pipeline health diagnostics + morning status email ---
+#     Catches: dead /srv/pgs mount (probed with a timeout first), stale L2
+#     downloads, missing daily L3/subsets, missing climatology set,
+#     nightly-log failures, disk space. Exits 0/1/2 (ok/warn/fail) and the
+#     subject line carries the status. Cron mails stdout on non-zero exits
+#     too; --email makes the report arrive even when the run is clean.
+#     *** THIS ENTRY IS ALREADY INSTALLED (2026-11-20) - do not duplicate ***
+30 8 * * * cd /srv/yin/dotis/DB_files/DB_vpy && python3 scripts/check_pipeline.py --email dotis@usf.edu --json work/status/pipeline_status.json >> work/logs/check_pipeline.log 2>&1
+
+# --- Monthly (1st, 06:00): L2 archive update: fetch final OC+SST4 (last month only),
+#     refresh NRT, purge superseded NRT.  Set L2_MONTHS_BACK to look back further
+#     (e.g. after a missed run):  L2_MONTHS_BACK=3 bash scripts/monthly_l2_update.sh.
+#     NOTE: run this BEFORE the nightly job (06:00 < 07:00) so rebuilt days
+#     pick up the new finals the same morning.
+0 6 1 * * cd /srv/yin/dotis/DB_files/DB_vpy && bash scripts/monthly_l2_update.sh >> work/logs/monthly_l2_update.log 2>&1
+
+# --- Daily (12:45): deep product verification of the newest daily L3 files
+#     (collapse + physical-range checks per product; catches bad reads)
+45 12 * * * cd /srv/yin/dotis/DB_files/DB_vpy && python3 scripts/verify_products.py --newest 3 --email dotis@usf.edu --json work/status/verify_products.json >> work/logs/verify_products.log 2>&1
+
+# --- Daily (14:15): rsync new GOM daily L3 files to the ERDDAP server (seashell) ---
+#     (runs after the 12:00 nightly build)
+15 14 * * * rsync -v -u -d --delete-excluded /srv/pgs/rois2/gom/L3_1D_moda_v2/OC/ dotis@seashell.marine.usf.edu:/mnt/sdc/moda_oc_1d_gom
+
+# --- SST4: enable after the SST4 rebuild completes ---
+# 25 10 * * * rsync -v -u -d --delete-excluded /srv/pgs/rois2/gom/L3_1D_moda_v2/SST4/ dotis@seashell.marine.usf.edu:/mnt/sdc/moda_sst4_1d_gom
+
+# --- Later sensors (staged; enable as their archives/streams come online) ---
+#   PACE (florida AOI): nightly_update.sh gains pace aop/bgc blocks
+#   Sentinel-3 (sfl):   nightly_update.sh gains s3a/s3b blocks (300m grid)
+#   VIIRS GOM (japs1 active; snpp is static, no nightly step)
+#   VIIRS SEUS (moda gap-fill + japs1)
+#   -> each adds a daily L3 + subset/anomaly step; composites/anomalies
+#      update on the same window-end / month-end logic.
+
+# --- DEPRECATED: the old per-step draft lines are replaced by nightly_update.sh ---
+# (kept for reference)
+# 0 9 * * * python3 scripts/make_l3_1d.py ... --date $(date -d yesterday)
+# 0 10 * * 1 python3 scripts/make_7d.py ...
+# 0 11 2 * * python3 scripts/make_monthly.py ...
