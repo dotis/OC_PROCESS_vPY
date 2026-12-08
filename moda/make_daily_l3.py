@@ -1,0 +1,402 @@
+#!/usr/bin/env python3
+"""
+make_daily_l3.py - Stage 2: MODIS-Aqua GOM daily L3 (new scheme).
+
+Per UTC day:
+  1. inputs   one L2 OC file per granule (final > OBPG-cut .x > NRT) from
+              the LOCAL mirror of the shared L2 dirs (/mnt/bay3, see
+              sync_l2_local.py). Unreadable files are skipped and recorded.
+  2. passes   l2bin (flaguse LAND,CLDICE,HIGLINT, area_weighting=3, 1 km)
+              -> l3mapgen 1-km plate carree, interp=area. Two passes because
+              l2bin drops pixels from every product of a pass when some are
+              invalid: "main" = chlor_a Kd_490 Rrs_667 par; "flh" = nflh +
+              Rrs_547 (Rrs_547 only feeds ABI).
+  3. stray    chlor_a again with STRAYLIGHT added to the mask.
+              STRAYLIGHT_MASK: 0 clean (same value), 1 mixed (value differs),
+              2 straylight only (no clean value), -1 no data.
+  4. output   A<yyyymmdd>_GOM_OC_1D.nc written to the SSD working copy
+              (/mnt/bay3) and the local master (/mnt/bay4), each via
+              <name>.part + rename. Input list stored in the file.
+  5. publish  best-effort copy to /srv/pgs (remote share, may be down).
+              A failure there does not fail the day: it is marked
+              "publish pending" and publish_pgs.py catches up later.
+
+A day is skipped when its recorded input list is unchanged; it is rebuilt
+when the list changes (NRT -> final, late granules). Days with no valid
+pixels are recorded as "empty" so they are not retried every run.
+
+Clim/anom layers are NOT in these files yet: they need the climatologies
+(stage 4). Daily files will be rewritten whole once those exist.
+
+Usage:
+  python3 moda/make_daily_l3.py --dates 2025-06-05
+  python3 moda/make_daily_l3.py --start 2002-07-04 --end 2026-12-06 \
+      --workers 12 --newest-first
+"""
+import argparse
+import concurrent.futures as cf
+import datetime as dt
+import fcntl
+import glob
+import json
+import logging
+import os
+import shutil
+import subprocess
+import sys
+import time
+
+import numpy as np
+from netCDF4 import Dataset
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import config as C  # noqa: E402
+
+log = logging.getLogger("daily_l3")
+
+
+# ---------------------------------------------------------------- inputs
+def day_inputs(ymd):
+    """One file per granule: standard final > OBPG-cut .x > NRT."""
+    best = {}
+    for d in C.L2_DIRS:
+        for f in glob.glob(f"{d}/AQUA_MODIS.{ymd}T*.L2.OC*.nc"):
+            b = os.path.basename(f)
+            if b.endswith(".part"):
+                continue
+            key = b.split(".L2.")[0]
+            rank = 0 if ".NRT." in b else (1 if b.endswith(".x.nc") else 2)
+            if key not in best or rank > best[key][0]:
+                best[key] = (rank, f)
+    return sorted(f for _, f in best.values())
+
+
+def check_inputs(files):
+    """Split into (readable, bad) - bad = cannot be opened as netCDF/HDF5
+    (e.g. truncated subscription downloads)."""
+    good, bad = [], []
+    for f in files:
+        try:
+            with Dataset(f) as ds:
+                ds["geophysical_data"]["chlor_a"].shape
+            good.append(f)
+        except Exception:  # noqa: BLE001
+            bad.append(f"{os.path.basename(f)}:{os.path.getsize(f)}")
+    return good, bad
+
+
+# ---------------------------------------------------------------- OCSSW
+def ocssw(prog, par, cwd):
+    env = dict(os.environ, OCSSWROOT=C.OCSSWROOT, OCDATAROOT=C.OCDATAROOT)
+    p = subprocess.run([f"{C.OCSSWROOT}/bin/{prog}", f"par={par}"], cwd=cwd,
+                       env=env, capture_output=True, text=True)
+    return p.returncode, p.stdout + p.stderr
+
+
+class EmptyDay(Exception):
+    pass
+
+
+def bin_and_map(flist, work, tag, flaguse, prods):
+    l3b, l3m = f"{work}/{tag}_l3b.nc", f"{work}/{tag}_l3m.nc"
+    with open(f"{work}/{tag}_l2bin.par", "w") as f:
+        f.write(f"ifile={flist}\nofile={l3b}\nresolution=1\n"
+                f"l3bprod={','.join(prods)}\nflaguse={flaguse}\n"
+                f"area_weighting={C.AREA_WEIGHTING}\nprodtype=regional\n"
+                f"latnorth={C.BOX['north']}\nlatsouth={C.BOX['south']}\n"
+                f"loneast={C.BOX['east']}\nlonwest={C.BOX['west']}\n")
+    rc, out = ocssw("l2bin", f"{tag}_l2bin.par", work)
+    with open(f"{work}/{tag}_l2bin.log", "w") as f:
+        f.write(out)
+    if rc != 0 or not os.path.exists(l3b):
+        if rc == 110 or "no valid" in out.lower() or "no bins" in out.lower():
+            raise EmptyDay(f"{tag}: l2bin found no valid data (rc={rc})")
+        raise RuntimeError(f"{tag} l2bin rc={rc}: {out[-1500:]}")
+    with open(f"{work}/{tag}_l3mapgen.par", "w") as f:
+        f.write(f"ifile={l3b}\nofile={l3m}\nprojection=platecarree\n"
+                f"resolution={C.MAP_RESOLUTION}\ninterp=area\noformat=netcdf4\n"
+                f"product={','.join(prods)}\n"
+                f"north={C.BOX['north']}\nsouth={C.BOX['south']}\n"
+                f"east={C.BOX['east']}\nwest={C.BOX['west']}\n")
+    rc, out = ocssw("l3mapgen", f"{tag}_l3mapgen.par", work)
+    with open(f"{work}/{tag}_l3mapgen.log", "w") as f:
+        f.write(out)
+    if rc != 0 or not os.path.exists(l3m):
+        if rc == 110 or "no valid" in out.lower():
+            raise EmptyDay(f"{tag}: l3mapgen found no valid data (rc={rc})")
+        raise RuntimeError(f"{tag} l3mapgen rc={rc}: {out[-1500:]}")
+    return l3m
+
+
+def read_var(ds, name):
+    return np.ma.filled(ds[name][:].astype("f8"), np.nan)
+
+
+# ---------------------------------------------------------------- output
+def write_daily(path, l3ms, stray, abi, ymd, inputs):
+    """Write the daily file fresh (to <path>.part, then rename).
+    l3ms: {pass tag: l3m path}; products are copied packed, unchanged."""
+    tmp = path + ".part"
+    if os.path.exists(tmp):
+        os.remove(tmp)
+    srcs = {t: Dataset(f) for t, f in l3ms.items()}
+    src_of = {p: srcs[t] for t, prods in C.BIN_GROUPS.items() for p in prods}
+    with Dataset(tmp, "w", format="NETCDF4") as out:
+        src = srcs["main"]
+        ny, nx = len(src.dimensions["lat"]), len(src.dimensions["lon"])
+        for t, d in srcs.items():          # all passes must share the grid
+            if (len(d.dimensions["lat"]), len(d.dimensions["lon"])) != (ny, nx):
+                raise RuntimeError(f"grid mismatch in pass {t}")
+        out.createDimension("lat", ny)
+        out.createDimension("lon", nx)
+        for v in ("lat", "lon"):
+            o = out.createVariable(v, "f4", (v,))
+            o.setncatts({k: src[v].getncattr(k) for k in src[v].ncattrs()
+                         if k != "_FillValue"})
+            o[:] = src[v][:]
+        for p in C.PRODUCTS:
+            s = src_of[p][p]
+            fill = s.getncattr("_FillValue") if "_FillValue" in s.ncattrs() else None
+            o = out.createVariable(p, s.dtype, ("lat", "lon"), zlib=True,
+                                   complevel=4, shuffle=True, fill_value=fill)
+            o.setncatts({k: s.getncattr(k) for k in s.ncattrs()
+                         if k != "_FillValue"})
+            s.set_auto_maskandscale(False)
+            o.set_auto_maskandscale(False)
+            o[:] = s[:]                      # copy packed values unchanged
+        a = out.createVariable("ABI", "f4", ("lat", "lon"), zlib=True,
+                               complevel=4, shuffle=True, fill_value=np.float32(-32767.0))
+        a.long_name = "Algal Bloom Index"
+        a.units = "W m^-2 um^-1 sr^-1"
+        a.comment = "ABI = nflh / (1 + (Rrs_547 - 0.0015) * 80) (Hu and Feng 2016)"
+        a[:] = np.where(np.isfinite(abi), abi, -32767.0).astype("f4")
+        m = out.createVariable("STRAYLIGHT_MASK", "i1", ("lat", "lon"), zlib=True,
+                               complevel=4, shuffle=True, fill_value=np.int8(-1))
+        m.long_name = "Straylight contamination mask (IMaRS, non-standard)"
+        m.flag_values = np.array([0, 1, 2], "i1")
+        m.flag_meanings = "clean mixed straylight_only"
+        m.valid_range = np.array([0, 2], "i1")
+        m.comment = C.STRAY_DESCRIPTION
+        m.method = C.STRAY_METHOD
+        m.recommended_use = C.STRAY_USE
+        m.source_flag = ("OBPG L2 l2_flags bit STRAYLIGHT (probable stray-light "
+                         "contamination, typically pixels adjacent to clouds "
+                         "or bright targets)")
+        m[:] = stray
+        for d in srcs.values():
+            d.close()
+        day = dt.datetime.strptime(ymd, "%Y%m%d")
+        out.setncatts(dict(
+            title=f"MODIS-Aqua daily L3 ocean color, {C.REGION}",
+            pipeline_version=C.PIPELINE_VERSION,
+            date=day.strftime("%Y-%m-%d"),
+            time_coverage_start=day.strftime("%Y-%m-%dT00:00:00Z"),
+            time_coverage_end=day.strftime("%Y-%m-%dT23:59:59Z"),
+            l2bin_flaguse=C.FLAGUSE,
+            l2bin_area_weighting=np.int32(C.AREA_WEIGHTING),
+            l2bin_pass_groups="; ".join(f"{t}: {','.join(v)}"
+                                        for t, v in C.BIN_GROUPS.items()),
+            straylight_mask_note=("STRAYLIGHT_MASK is not a standard NASA/OBPG "
+                                  "product. Product bands are NOT straylight-"
+                                  "masked; see the STRAYLIGHT_MASK variable "
+                                  "attributes (comment, method, recommended_use)."),
+            l3mapgen="platecarree 1km interp=area",
+            ocssw_root=C.OCSSWROOT,
+            input_granules="\n".join(os.path.basename(f) for f in inputs),
+            n_input_granules=np.int32(len(inputs)),
+            date_created=dt.datetime.utcnow().strftime("%Y-%m-%dT%H:%M:%SZ"),
+            institution="USF IMaRS",
+        ))
+    # read-back check
+    with Dataset(tmp) as ds:
+        for p in C.PRODUCTS + ["ABI", "STRAYLIGHT_MASK"]:
+            ds[p][0, 0]
+    os.replace(tmp, path)
+
+
+def copy_atomic(src, dst):
+    tmp = dst + ".part"
+    shutil.copyfile(src, tmp)
+    if os.path.getsize(tmp) != os.path.getsize(src):
+        os.remove(tmp)
+        raise RuntimeError(f"size mismatch copying to {dst}")
+    os.replace(tmp, dst)
+
+
+def publish(src, name):
+    """Best-effort copy to /srv/pgs; never fails the day."""
+    try:
+        if not C.pgs_ok():
+            return False
+        os.makedirs(C.DAILY_DIR, exist_ok=True)
+        copy_atomic(src, f"{C.DAILY_DIR}/{name}")
+        return True
+    except OSError as e:
+        log.warning("publish to pgs failed for %s: %s", name, e)
+        return False
+
+
+# ---------------------------------------------------------------- one day
+def state_path(ymd):
+    return f"{C.STATE_DIR}/A{ymd}.json"
+
+
+def needs_build(ymd, inputs, bad, force=False):
+    if not inputs:
+        return False, "no-inputs"
+    if force:
+        return True, "forced"
+    try:
+        with open(state_path(ymd)) as f:
+            st = json.load(f)
+    except (OSError, ValueError):
+        return True, "new"
+    names = [os.path.basename(f) for f in inputs]
+    if st.get("inputs") != names or st.get("bad_inputs", []) != bad:
+        return True, "inputs-changed"
+    if st.get("status") == "ok" and not (
+            os.path.exists(f"{C.MASTER_DAILY_DIR}/A{ymd}_GOM_OC_1D.nc") and
+            os.path.exists(f"{C.FAST_DAILY_DIR}/A{ymd}_GOM_OC_1D.nc")):
+        return True, "output-missing"
+    if st.get("status") == "failed":
+        return True, "retry-failed"
+    return False, st.get("status", "?")
+
+
+def build_day(ymd, force=False):
+    t0 = time.time()
+    inputs, bad = check_inputs(day_inputs(ymd))
+    need, why = needs_build(ymd, inputs, bad, force)
+    if not need:
+        return dict(date=ymd, status="skip", reason=why)
+    work = f"{C.SCRATCH_ROOT}/A{ymd}_{os.getpid()}"
+    C.safe_rmtree(work)
+    os.makedirs(work)
+    st = dict(date=ymd, reason=why, inputs=[os.path.basename(f) for f in inputs],
+              bad_inputs=bad, pipeline_version=C.PIPELINE_VERSION)
+    try:
+        flist = f"{work}/flist.txt"
+        with open(flist, "w") as f:
+            f.write("\n".join(inputs) + "\n")
+        l3ms = {"main": bin_and_map(flist, work, "main", C.FLAGUSE,
+                                    C.BIN_GROUPS["main"])}
+        try:
+            l3ms["flh"] = bin_and_map(flist, work, "flh", C.FLAGUSE,
+                                      C.BIN_GROUPS["flh"])
+        except EmptyDay:
+            l3ms["flh"] = None
+        try:
+            strayl3m = bin_and_map(flist, work, "stray", C.FLAGUSE + ",STRAYLIGHT",
+                                   [C.STRAY_PRODUCT])
+        except EmptyDay:
+            strayl3m = None                  # every valid cell had straylight
+        if l3ms["flh"] is None:
+            raise RuntimeError("chlor_a valid but nflh pass empty - inspect")
+        with Dataset(l3ms["main"]) as ds:
+            chl = read_var(ds, "chlor_a")
+        with Dataset(l3ms["flh"]) as ds:
+            nflh, g = read_var(ds, "nflh"), read_var(ds, "Rrs_547")
+        valid = np.isfinite(chl)
+        if strayl3m:
+            with Dataset(strayl3m) as ds:
+                chl2 = read_var(ds, "chlor_a")
+        else:
+            chl2 = np.full_like(chl, np.nan)
+        has_clean = np.isfinite(chl2)
+        with np.errstate(invalid="ignore"):
+            same = has_clean & (np.abs(chl2 - chl) <= 1e-5 * np.abs(chl))
+        stray = np.full(chl.shape, C.STRAY_NODATA, "i1")
+        stray[valid & ~has_clean] = C.STRAY_ONLY
+        stray[valid & has_clean & ~same] = C.STRAY_MIXED
+        stray[valid & same] = C.STRAY_CLEAN
+        with np.errstate(invalid="ignore", divide="ignore"):
+            abi = nflh / (1.0 + (g - 0.0015) * 80.0)
+        abi[(abi <= -0.5) | (abi >= 100.0)] = np.nan
+
+        name = f"A{ymd}_GOM_OC_1D.nc"
+        fast = f"{C.FAST_DAILY_DIR}/{name}"
+        write_daily(fast, l3ms, stray, abi, ymd, inputs)
+        copy_atomic(fast, f"{C.MASTER_DAILY_DIR}/{name}")
+        st["published"] = publish(fast, name)
+        st.update(status="ok", n_valid_chl=int(valid.sum()),
+                  n_stray_mixed=int((stray == C.STRAY_MIXED).sum()),
+                  n_stray_only=int((stray == C.STRAY_ONLY).sum()))
+    except EmptyDay as e:
+        st.update(status="empty", note=str(e))
+    except Exception as e:  # noqa: BLE001 - recorded, retried next run
+        st.update(status="failed", error=str(e)[-2000:])
+        keep = f"{C.SCRATCH_ROOT}/failed_A{ymd}"
+        C.safe_rmtree(keep)
+        shutil.move(work, keep)              # keep logs for inspection
+    finally:
+        C.safe_rmtree(work)
+    st["seconds"] = round(time.time() - t0, 1)
+    st["finished"] = dt.datetime.utcnow().strftime("%Y-%m-%dT%H:%M:%SZ")
+    tmp = state_path(ymd) + ".part"
+    with open(tmp, "w") as f:
+        json.dump(st, f, indent=1)
+    os.replace(tmp, state_path(ymd))
+    return st
+
+
+# ---------------------------------------------------------------- main
+def main(argv=None):
+    ap = argparse.ArgumentParser(description=__doc__,
+                                 formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--dates", nargs="+", help="YYYY-MM-DD ...")
+    ap.add_argument("--start")
+    ap.add_argument("--end")
+    ap.add_argument("--workers", type=int, default=1)
+    ap.add_argument("--newest-first", action="store_true")
+    ap.add_argument("--force", action="store_true", help="rebuild even if unchanged")
+    args = ap.parse_args(argv)
+
+    C.check_mounts()
+    for d in (C.MASTER_DAILY_DIR, C.FAST_DAILY_DIR, C.STATE_DIR, C.SCRATCH_ROOT,
+              C.LOG_DIR, C.LOCK_DIR):
+        os.makedirs(d, exist_ok=True)
+    logging.basicConfig(
+        level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s",
+        handlers=[logging.StreamHandler(),
+                  logging.FileHandler(f"{C.LOG_DIR}/daily_l3_"
+                                      f"{dt.date.today():%Y%m%d}.log")])
+
+    lock = open(f"{C.LOCK_DIR}/daily_l3.lock", "w")
+    try:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        log.error("another make_daily_l3 run holds the lock - exiting")
+        return 2
+
+    if args.dates:
+        days = [d.replace("-", "") for d in args.dates]
+    else:
+        a = dt.date.fromisoformat(args.start)
+        b = dt.date.fromisoformat(args.end)
+        days = [(a + dt.timedelta(n)).strftime("%Y%m%d")
+                for n in range((b - a).days + 1)]
+    if args.newest_first:
+        days.reverse()
+    log.info("%d days, %d workers", len(days), args.workers)
+
+    counts = {}
+    with cf.ProcessPoolExecutor(max_workers=args.workers) as pool:
+        futs = {pool.submit(build_day, d, args.force): d for d in days}
+        for fut in cf.as_completed(futs):
+            try:
+                st = fut.result()
+            except Exception as e:  # noqa: BLE001
+                st = dict(date=futs[fut], status="failed", error=str(e))
+            counts[st["status"]] = counts.get(st["status"], 0) + 1
+            if st["status"] != "skip":
+                log.info("%s %s %s", st["date"], st["status"],
+                         {k: st[k] for k in ("reason", "n_valid_chl", "n_stray_mixed", "n_stray_only",
+                                             "published", "bad_inputs",
+                                             "seconds", "error", "note")
+                          if st.get(k) not in (None, [])})
+    log.info("done: %s", counts)
+    return 1 if counts.get("failed") else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

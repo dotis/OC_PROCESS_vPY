@@ -1,0 +1,115 @@
+"""
+config.py - Settings for the MODIS-Aqua Gulf of Mexico pipeline (new scheme).
+
+Every processing choice here was decided 2026-12-07 (see README section 3).
+Change values here, not inside the stage scripts.
+"""
+import os
+import shutil
+
+# ---------------------------------------------------------------- region / grid
+REGION = "GOM"
+BOX = dict(west=-98.0, south=18.0, east=-78.5, north=31.0)
+MAP_RESOLUTION = "1km"          # l3mapgen plate carree, 1/96 degree
+
+# /srv/pgs is a remote CIFS share (another campus) that has failed before.
+# Processing therefore runs from LOCAL disks only; /srv/pgs is a copy that
+# is updated whenever it is reachable (decided 2026-12-08).
+
+# ---------------------------------------------------------------- inputs
+# Shared L2 folders on /srv/pgs (MATLAB flow uses them; read-only for us,
+# we never delete/rename files we did not download) ...
+PGS_ROOT = "/srv/pgs/rois2/gom"
+SHARED_L2_DIRS = {
+    "r2022_OC": f"{PGS_ROOT}/L2_MODA_r2022/OC",   # archive (.x cut, finals, NRT)
+    "sub": f"{PGS_ROOT}/L2_MODA_sub",             # MATLAB's subscription (NRT)
+}
+# ... mirrored (add-only rsync) to the local SSD, which processing reads.
+LOCAL_L2_ROOT = "/mnt/bay3/gom/L2_moda_local"
+L2_DIRS = [f"{LOCAL_L2_ROOT}/{k}" for k in SHARED_L2_DIRS]
+
+# ---------------------------------------------------------------- outputs
+MASTER_ROOT = "/mnt/bay4/gom"                        # local master (16 TB)
+MASTER_DAILY_DIR = f"{MASTER_ROOT}/L3_1D_moda_v2/OC"
+FAST_ROOT = "/mnt/bay3/gom"                          # SSD working copy
+FAST_DAILY_DIR = f"{FAST_ROOT}/L3_1D_moda_v2/OC"
+DAILY_DIR = f"{PGS_ROOT}/L3_1D_moda_v2/OC"           # published copy on pgs
+STATE_DIR = f"{FAST_ROOT}/state_moda_v2/daily"       # one JSON per day
+SCRATCH_ROOT = "/mnt/bay2/scratch_moda_v2"           # SSD scratch for OCSSW
+REQUIRED_MOUNTS = ["/mnt/bay2", "/mnt/bay3", "/mnt/bay4"]   # NOT /srv/pgs
+
+CODE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+LOG_DIR = os.path.join(CODE_DIR, "work", "logs")
+LOCK_DIR = os.path.join(CODE_DIR, "work", "locks")
+
+# ---------------------------------------------------------------- OCSSW
+OCSSWROOT = "/srv/yin/dotis/ocssw_pace"              # 8.2.3, tag V2026.6
+OCDATAROOT = f"{OCSSWROOT}/share"
+
+# ---------------------------------------------------------------- binning
+FLAGUSE = "LAND,CLDICE,HIGLINT"                      # legacy mask (decision 3.1)
+AREA_WEIGHTING = 3                                   # exact pixel polygon (3.3)
+PRODUCTS = ["chlor_a", "Kd_490", "Rrs_667", "nflh", "par"]
+# l2bin drops a pixel from ALL products of a pass when some products are
+# invalid (tested 2012-06-14: chlor_a binned with nflh/Rrs_547 lost 0.8% of
+# cells). So nflh + Rrs_547 (Rrs_547 only feeds ABI) get their own pass.
+BIN_GROUPS = {"main": ["chlor_a", "Kd_490", "Rrs_667", "par"],
+              "flh": ["nflh", "Rrs_547"]}
+STRAY_PRODUCT = "chlor_a"                            # 3rd pass, +STRAYLIGHT
+# STRAYLIGHT_MASK levels (user, 2026-12-07)
+STRAY_CLEAN, STRAY_MIXED, STRAY_ONLY, STRAY_NODATA = 0, 1, 2, -1
+# Written into every daily file (the mask is not a standard NASA product).
+STRAY_DESCRIPTION = (
+    "0 = clean: no STRAYLIGHT-flagged L2 pixel contributed to the cell. "
+    "1 = mixed: both clean and STRAYLIGHT-flagged pixels contributed (the "
+    "cell value differs from the clean-only value). "
+    "2 = straylight only: every contributing pixel was STRAYLIGHT-flagged "
+    "(no clean-only value exists). -1 (_FillValue) = no data.")
+STRAY_METHOD = (
+    "Cells are compared between two l2bin passes over the same L2 granules: "
+    "pass A uses flaguse=" + FLAGUSE + " (the product bands); pass B adds "
+    "STRAYLIGHT to flaguse (chlor_a only). Both use area_weighting=3, so each "
+    "L2 pixel contributes to every 1-km bin its footprint overlaps, weighted "
+    "by overlap area. A valid in A, missing in B -> 2; valid in both with "
+    "relative chlor_a difference > 1e-5 -> 1; otherwise -> 0. Differs from "
+    "the legacy (SNAP gpt nearest-neighbour) binary mask, where each cell "
+    "took one pixel; level 2 corresponds most closely to legacy value 1.")
+STRAY_USE = (
+    "Product bands in daily files keep straylight-affected data. Derived "
+    "products (8-day/monthly composites, climatologies, anomalies, location "
+    "time series) exclude level 2 by default; level 1 is kept unless stated "
+    "otherwise in the derived product's metadata.")
+
+PIPELINE_VERSION = "moda_v2 2026-12"
+
+
+def check_mounts():
+    """Refuse to run if a disk is missing (fstab uses nofail: an unmounted
+    disk is an empty dir on the root filesystem)."""
+    missing = [m for m in REQUIRED_MOUNTS if not os.path.ismount(m)]
+    if missing:
+        raise SystemExit(f"not mounted: {', '.join(missing)} - aborting")
+
+
+def pgs_ok(timeout=30):
+    """True if /srv/pgs is mounted and answers within `timeout` seconds.
+    Uses a subprocess so a hung CIFS mount cannot hang the caller."""
+    import subprocess
+    if not os.path.ismount("/srv/pgs"):
+        return False
+    try:
+        r = subprocess.run(["stat", "-t", PGS_ROOT], capture_output=True,
+                           timeout=timeout)
+        return r.returncode == 0
+    except subprocess.TimeoutExpired:
+        return False
+
+
+def safe_rmtree(path):
+    """Delete only our own scratch or _v2 trees, never legacy/shared data."""
+    p = os.path.realpath(path)
+    ok = p.startswith(SCRATCH_ROOT + "/") or (
+        "_v2" in p and (p.startswith("/srv/pgs/rois2/") or p.startswith("/mnt/bay")))
+    if not ok:
+        raise RuntimeError(f"refusing to delete outside scratch/_v2: {p}")
+    shutil.rmtree(p, ignore_errors=True)
