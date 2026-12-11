@@ -139,8 +139,9 @@ def write_daily(path, l3ms, stray, abi, ymd, inputs):
     tmp = path + ".part"
     if os.path.exists(tmp):
         os.remove(tmp)
-    srcs = {t: Dataset(f) for t, f in l3ms.items()}
-    src_of = {p: srcs[t] for t, prods in C.BIN_GROUPS.items() for p in prods}
+    srcs = {t: Dataset(f) for t, f in l3ms.items() if f is not None}
+    src_of = {p: srcs[t] for t, prods in C.BIN_GROUPS.items() for p in prods
+              if t in srcs}
     with Dataset(tmp, "w", format="NETCDF4") as out:
         src = srcs["main"]
         ny, nx = len(src.dimensions["lat"]), len(src.dimensions["lon"])
@@ -155,6 +156,9 @@ def write_daily(path, l3ms, stray, abi, ymd, inputs):
                          if k != "_FillValue"})
             o[:] = src[v][:]
         for p in C.PRODUCTS:
+            if p not in src_of:              # pass had no valid data
+                write_empty_band(out, p)
+                continue
             s = src_of[p][p]
             fill = s.getncattr("_FillValue") if "_FillValue" in s.ncattrs() else None
             o = out.createVariable(p, s.dtype, ("lat", "lon"), zlib=True,
@@ -207,11 +211,43 @@ def write_daily(path, l3ms, stray, abi, ymd, inputs):
             date_created=dt.datetime.utcnow().strftime("%Y-%m-%dT%H:%M:%SZ"),
             institution="USF IMaRS",
         ))
+        empty = [t for t, f in l3ms.items() if f is None]
+        if empty:
+            out.empty_bin_passes = ", ".join(
+                f"{t} ({','.join(C.BIN_GROUPS[t])})" for t in empty)
+            out.empty_bin_passes_note = (
+                "l2bin found no valid pixels for these products on this day "
+                "(e.g. a single edge-of-swath granule); their bands, and ABI, "
+                "are all _FillValue.")
     # read-back check
     with Dataset(tmp) as ds:
         for p in C.PRODUCTS + ["ABI", "STRAYLIGHT_MASK"]:
             ds[p][0, 0]
     os.replace(tmp, path)
+
+
+# Band layout used when a bin pass is empty (same packing as OCSSW 8.2.3
+# l3mapgen output, so every daily file has identical variables/types).
+EMPTY_BAND = {
+    "nflh": dict(dtype="i2", fill=np.int16(-32767), attrs=dict(
+        long_name="Normalized Fluorescence Line Height",
+        scale_factor=np.float32(8.5e-05), add_offset=np.float32(2.25),
+        units="W m^-2 um^-1 sr^-1",
+        valid_min=np.int16(-26470), valid_max=np.int16(32352))),
+}
+
+
+def write_empty_band(out, p):
+    """All-fill band for a product whose bin pass had no valid data."""
+    if p not in EMPTY_BAND:
+        raise RuntimeError(f"no empty-band layout for {p}")
+    e = EMPTY_BAND[p]
+    o = out.createVariable(p, e["dtype"], ("lat", "lon"), zlib=True,
+                           complevel=4, shuffle=True, fill_value=e["fill"])
+    o.setncatts(e["attrs"])
+    o.comment = "No valid data on this day (empty l2bin pass)."
+    o.set_auto_maskandscale(False)
+    o[:] = e["fill"]
 
 
 def copy_atomic(src, dst):
@@ -290,12 +326,14 @@ def build_day(ymd, force=False):
                                    [C.STRAY_PRODUCT])
         except EmptyDay:
             strayl3m = None                  # every valid cell had straylight
-        if l3ms["flh"] is None:
-            raise RuntimeError("chlor_a valid but nflh pass empty - inspect")
         with Dataset(l3ms["main"]) as ds:
             chl = read_var(ds, "chlor_a")
-        with Dataset(l3ms["flh"]) as ds:
-            nflh, g = read_var(ds, "nflh"), read_var(ds, "Rrs_547")
+        if l3ms["flh"] is None:              # e.g. 2020-09-02: 1 edge granule
+            log.warning("%s: flh pass empty; nflh/ABI written as fill", ymd)
+            nflh = g = np.full_like(chl, np.nan)
+        else:
+            with Dataset(l3ms["flh"]) as ds:
+                nflh, g = read_var(ds, "nflh"), read_var(ds, "Rrs_547")
         valid = np.isfinite(chl)
         if strayl3m:
             with Dataset(strayl3m) as ds:
@@ -320,7 +358,8 @@ def build_day(ymd, force=False):
         st["published"] = publish(fast, name)
         st.update(status="ok", n_valid_chl=int(valid.sum()),
                   n_stray_mixed=int((stray == C.STRAY_MIXED).sum()),
-                  n_stray_only=int((stray == C.STRAY_ONLY).sum()))
+                  n_stray_only=int((stray == C.STRAY_ONLY).sum()),
+                  empty_passes=[t for t, f in l3ms.items() if f is None])
     except EmptyDay as e:
         st.update(status="empty", note=str(e))
     except Exception as e:  # noqa: BLE001 - recorded, retried next run

@@ -2,7 +2,8 @@
 """
 compare_legacy.py - New daily L3 (moda_v2) vs references, per band.
 
-  chlor_a, Kd_490, Rrs_667, ABI  vs legacy MATLAB/gpt daily files
+  chlor_a, Kd_490, Rrs_667, par, ABI
+                                 vs legacy MATLAB/gpt daily files
                                  (L3_1D_MODA/OC, read-only), sampled
                                  nearest-neighbour onto the new grid.
   nflh                           vs NASA official daily L3m FLH 4 km
@@ -16,15 +17,20 @@ Statistics are given for all shared pixels and for "clean" pixels
 (new STRAYLIGHT_MASK == 0 and, for legacy, legacy mask == 0).
 
   chlor_a, Kd_490   log10(new/ref): median, MAD; r and RMA slope in log10
-  Rrs_667, ABI, nflh  new - ref: median, MAD; median relative diff; r, slope
+  Rrs_667, par, ABI, nflh  new - ref: median, MAD; median relative diff; r, slope
 
 Legacy files store no-data as 0.0 (not NaN): exact zeros are treated as
-missing. Writes only under --out (a _v2 tree).
+missing. STRAYLIGHT_MASK: cross-table of new levels (0/1/2) vs the legacy
+binary mask over cells valid in both (straylight_crosstab.csv).
+
+Output goes to a new run folder on the local disk:
+  /mnt/bay3/gom/PILOT_moda_v2/legacy_compare/<run name>/
 
 Usage:
   /usr/bin/python3 pilot/compare_legacy.py                  # all available dates
   /usr/bin/python3 pilot/compare_legacy.py --dates 2012-06-14 2026-11-25
   /usr/bin/python3 pilot/compare_legacy.py --max-dates 30   # evenly spaced sample
+  /usr/bin/python3 pilot/compare_legacy.py --random 40 --seed 1   # random spot test
 """
 import argparse
 import csv
@@ -43,15 +49,16 @@ from matplotlib.colors import LogNorm, Normalize  # noqa: E402
 
 NEW_DIR = "/mnt/bay3/gom/L3_1D_moda_v2/OC"         # SSD working copy
 LEGACY_DIR = "/srv/pgs/rois2/gom/L3_1D_MODA/OC"
-OUT = "/srv/pgs/rois2/gom/PILOT_moda_v2/legacy_compare"
+OUT_ROOT = "/mnt/bay3/gom/PILOT_moda_v2/legacy_compare"   # local; pgs unreliable
 CMR = "https://cmr.earthdata.nasa.gov/search/granules.json"
 FLH = {"final": "C3380709159-OB_CLOUD", "nrt": "C3380709143-OB_CLOUD"}
 
 LOG_BANDS = ["chlor_a", "Kd_490"]
-LIN_BANDS = ["Rrs_667", "ABI", "nflh"]
+LIN_BANDS = ["Rrs_667", "par", "ABI", "nflh"]
+LEGACY_BANDS = ["chlor_a", "Kd_490", "Rrs_667", "par", "ABI"]
 DISPLAY = {"chlor_a": ("log", 0.01, 30), "Kd_490": ("log", 0.01, 3),
            "Rrs_667": ("lin", 0, 0.004), "ABI": ("lin", -0.05, 0.5),
-           "nflh": ("lin", -0.05, 0.5)}
+           "nflh": ("lin", -0.05, 0.5), "par": ("lin", 0, 70)}
 
 
 # ---------------------------------------------------------------- readers
@@ -61,7 +68,7 @@ def read_new(ymd):
         if "pipeline_version" not in ds.ncattrs():
             return None                           # old-py file, not rebuilt yet
         out = {v: np.ma.filled(ds[v][:].astype("f8"), np.nan)
-               for v in ["chlor_a", "Kd_490", "Rrs_667", "ABI", "nflh"]}
+               for v in LEGACY_BANDS + ["nflh"]}
         out["stray"] = np.ma.filled(ds["STRAYLIGHT_MASK"][:].astype("f8"), np.nan)
         out["lat"] = np.asarray(ds["lat"][:], "f8")
         out["lon"] = np.asarray(ds["lon"][:], "f8")
@@ -86,7 +93,7 @@ def read_legacy(ymd, lat, lon):
         llat = np.asarray(ds["lat"][:, 0], "f8")
         llon = np.asarray(ds["lon"][0, :], "f8")
         data = {}
-        for p in ["chlor_a", "Kd_490", "Rrs_667", "ABI", "STRAYLIGHT_MASK"]:
+        for p in LEGACY_BANDS + ["STRAYLIGHT_MASK"]:
             a = np.ma.filled(ds[p][:].astype("f8"), np.nan)
             if p != "STRAYLIGHT_MASK":
                 a[a == 0.0] = np.nan                 # legacy no-data = 0.0
@@ -129,8 +136,8 @@ def input_match(ymd):
 
 
 def fetch_official_flh(ymd):
-    """NASA daily L3m FLH 4 km (final, else NRT). Cached under OUT."""
-    cache = f"{OUT}/official_flh"
+    """NASA daily L3m FLH 4 km (final, else NRT). Cached under OUT_ROOT (shared by runs)."""
+    cache = f"{OUT_ROOT}/official_flh"
     os.makedirs(cache, exist_ok=True)
     for kind, cid in FLH.items():
         name = (f"AQUA_MODIS.{ymd}.L3m.DAY.FLH.nflh.4km"
@@ -299,14 +306,35 @@ def main():
     ap.add_argument("--dates", nargs="+")
     ap.add_argument("--max-dates", type=int, default=0,
                     help="evenly spaced sample of the available dates")
+    ap.add_argument("--random", type=int, default=0,
+                    help="random sample of N available dates")
+    ap.add_argument("--seed", type=int, default=None,
+                    help="seed for --random (recorded in run_info.txt)")
+    ap.add_argument("--name", help="run folder name (default: spot_<UTC time>)")
     ap.add_argument("--no-nflh", action="store_true", help="skip NASA FLH download")
     args = ap.parse_args()
+    import datetime as dt
+    now = dt.datetime.now(dt.timezone.utc)
+    OUT = f"{OUT_ROOT}/{args.name or now.strftime('spot_%Y%m%d_%H%M')}"
+    if os.path.exists(OUT):
+        raise SystemExit(f"{OUT} exists - choose another --name")
 
     dates = [d.replace("-", "") for d in args.dates] if args.dates else available_dates()
     if args.max_dates and len(dates) > args.max_dates:
         idx = np.linspace(0, len(dates) - 1, args.max_dates).round().astype(int)
         dates = [dates[i] for i in idx]
-    os.makedirs(f"{OUT}/days", exist_ok=True)
+    seed = args.seed
+    if args.random and len(dates) > args.random:
+        if seed is None:
+            seed = int(now.timestamp()) % 100000
+        dates = sorted(np.random.default_rng(seed).choice(
+            dates, args.random, replace=False).tolist())
+    os.makedirs(f"{OUT}/days")
+    with open(f"{OUT}/run_info.txt", "w") as fh:
+        fh.write(f"created {now:%Y-%m-%dT%H:%MZ}\nargs {vars(args)}\n"
+                 f"seed {seed}\ndates {' '.join(dates)}\n")
+    print(f"{len(dates)} dates -> {OUT}", flush=True)
+    xtab = []
 
     rows = []
     pool = {b: {"all": ([], []), "clean": ([], [])} for b in LOG_BANDS + LIN_BANDS}
@@ -328,7 +356,13 @@ def main():
         except Exception:  # noqa: BLE001
             im = {}
         panels = []
-        for band in ["chlor_a", "Kd_490", "Rrs_667", "ABI"]:
+        both = np.isfinite(new["chlor_a"]) & np.isfinite(leg["chlor_a"])
+        for lv in (0, 1, 2):
+            for lg in (0, 1):
+                xtab.append(dict(date=ymd, new_level=lv, legacy_mask=lg,
+                                 n=int((both & (new["stray"] == lv) &
+                                        (leg["STRAYLIGHT_MASK"] == lg)).sum())))
+        for band in LEGACY_BANDS:
             for subset, m in [("all", np.ones_like(clean)), ("clean", clean)]:
                 a = np.where(m, new[band], np.nan)
                 b = np.where(m, leg[band], np.nan)
@@ -378,6 +412,10 @@ def main():
         w = csv.DictWriter(fh, fieldnames=keys)
         w.writeheader()
         w.writerows(rows)
+    with open(f"{OUT}/straylight_crosstab.csv", "w", newline="") as fh:
+        w = csv.DictWriter(fh, fieldnames=["date", "new_level", "legacy_mask", "n"])
+        w.writeheader()
+        w.writerows(xtab)
 
     # pooled scatter across dates
     bands = [b for b in LOG_BANDS + LIN_BANDS if pool[b]["all"][0]]
