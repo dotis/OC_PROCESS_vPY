@@ -4,6 +4,8 @@ sync_l2_local.py - Mirror the shared L2 folders on /srv/pgs to the local SSD.
 
 Add/update only (rsync without --delete): a file removed from the shared
 folder stays in the local mirror, and nothing on /srv/pgs is ever changed.
+Granules retired by update_l2_reprocessed.py (work/l2_update/superseded.txt)
+are excluded so they are not copied back.
 If /srv/pgs is unreachable the sync is skipped (exit 3) and processing
 continues on the existing local copy.
 
@@ -28,7 +30,12 @@ def main():
         dst = f"{C.LOCAL_L2_ROOT}/{key}"
         os.makedirs(dst, exist_ok=True)
         cmd = ["ionice", "-c3", "nice", "-n", "15", "rsync", "-rt", "--stats",
-               "--exclude", "*.part", "--exclude", "*.1", f"{src}/", f"{dst}/"]
+               "--exclude", "*.part", "--exclude", "*.1"]
+        # granules retired by update_l2_reprocessed.py must not come back
+        sup = os.path.join(C.CODE_DIR, "work", "l2_update", "superseded.txt")
+        if key == "r2022_OC" and os.path.exists(sup):
+            cmd += ["--exclude-from", sup]
+        cmd += [f"{src}/", f"{dst}/"]
         try:
             p = subprocess.run(cmd, capture_output=True, text=True, timeout=6 * 3600)
             rc = p.returncode
