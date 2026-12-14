@@ -9,7 +9,8 @@ are excluded so they are not copied back.
 If /srv/pgs is unreachable the sync is skipped (exit 3) and processing
 continues on the existing local copy.
 
-Usage:  /usr/bin/python3 moda/sync_l2_local.py
+Usage:  /usr/bin/python3 moda/sync_l2_local.py                  # MODIS-Aqua
+        /usr/bin/python3 moda/sync_l2_local.py --sensor vsnpp   # VIIRS-SNPP (OC only)
 """
 import datetime as dt
 import os
@@ -21,18 +22,26 @@ import config as C  # noqa: E402
 
 
 def main():
+    import argparse
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--sensor", default="moda", choices=sorted(C.SENSORS))
+    args = ap.parse_args()
+    S = C.SENSORS[args.sensor]
     C.check_mounts()
     if not C.pgs_ok():
         print(f"{dt.datetime.utcnow():%F %T} /srv/pgs unreachable - sync skipped")
         return 3
     rc_all = 0
-    for key, src in C.SHARED_L2_DIRS.items():
-        dst = f"{C.LOCAL_L2_ROOT}/{key}"
+    for key, src in S["shared"].items():
+        dst = f"{S['local_root']}/{key}"
         os.makedirs(dst, exist_ok=True)
         cmd = ["ionice", "-c3", "nice", "-n", "15", "rsync", "-rt", "--stats",
-               "--exclude", "*.part", "--exclude", "*.1"]
+               "--exclude", "*.part", "--exclude", "*.1",
+               "--exclude", "SSTN/", "--exclude", "*.SST*"]       # OC only
         # granules retired by update_l2_reprocessed.py must not come back
-        sup = os.path.join(C.CODE_DIR, "work", "l2_update", "superseded.txt")
+        sup = os.path.join(C.CODE_DIR, "work", "l2_update",
+                           "superseded.txt" if args.sensor == "moda"
+                           else f"superseded_{args.sensor}.txt")
         if key == "r2022_OC" and os.path.exists(sup):
             cmd += ["--exclude-from", sup]
         cmd += [f"{src}/", f"{dst}/"]

@@ -19,7 +19,7 @@ For each day in the range:
      a final whose processing_version equals the local one is discarded
      (no change; recorded as "same-version").
   3. The current granule is downloaded to the local mirror as
-     AQUA_MODIS.<time>.L2.OC.nc (.part, then validated: HDF5 signature,
+     <PREFIX>.<time>.L2.OC.nc (.part, then validated: HDF5 signature,
      opens, has chlor_a, processing_version recorded).
   4. The superseded local file(s) are MOVED to /mnt/bay4/gom/L2_superseded/
      (a backup; nothing is deleted locally), then the new file is put in
@@ -28,6 +28,9 @@ For each day in the range:
      the superseded files there are removed only after their backup copy on
      bay4 exists with the same size. If /srv/pgs is down, those steps are
      queued in the state file and done on the next --pgs run.
+
+With --fill-missing, daytime granules NASA has that we have no copy of are
+downloaded too (gap fill; recorded as "filled").
 
 Every action is appended to work/l2_update/actions.csv. The superseded
 names are listed in work/l2_update/superseded.txt, which sync_l2_local.py
@@ -40,6 +43,7 @@ Usage:
   /usr/bin/python3 moda/update_l2_reprocessed.py --start 2021-01-01 --end 2025-12-31 --dry-run
   /usr/bin/python3 moda/update_l2_reprocessed.py --dates 2023-08-13           # local only
   /usr/bin/python3 moda/update_l2_reprocessed.py --start ... --end ... --pgs --workers 4
+  /usr/bin/python3 moda/update_l2_reprocessed.py --sensor vsnpp ...           # VIIRS-SNPP
 """
 import argparse
 import concurrent.futures as cf
@@ -61,16 +65,29 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import config as C  # noqa: E402
 
 CMR = "https://cmr.earthdata.nasa.gov/search/granules.umm_json"
-COLLECTION = "C3380708980-OB_CLOUD"          # MODISA_L2_OC (OB_CLOUD)
 KEY = "r2022_OC"
-LOCAL = f"{C.LOCAL_L2_ROOT}/{KEY}"
-SHARED = C.SHARED_L2_DIRS[KEY]
-BACKUP = f"{C.MASTER_ROOT}/L2_superseded/{KEY}"
 WORK = os.path.join(C.CODE_DIR, "work", "l2_update")
-ACTIONS = f"{WORK}/actions.csv"
-SUPERSEDED = f"{WORK}/superseded.txt"
-CHANGED = f"{WORK}/changed_days.txt"
-PENDING = f"{WORK}/pgs_pending.json"
+
+
+def configure(sensor):
+    """Set the per-sensor globals (before worker processes are forked).
+    MODIS-Aqua keeps the original file names; other sensors get a suffix."""
+    global SENSOR, PREFIX, COLLECTION, LOCAL, SHARED, BACKUP
+    global ACTIONS, SUPERSEDED, CHANGED, PENDING
+    S = C.SENSORS[sensor]
+    SENSOR, PREFIX, COLLECTION = sensor, S["prefix"], S["collection"]
+    LOCAL = f"{S['local_root']}/{KEY}"
+    SHARED = S["shared"][KEY]
+    BACKUP = (f"{C.MASTER_ROOT}/L2_superseded/{KEY}" if sensor == "moda"
+              else f"{C.MASTER_ROOT}/L2_superseded_{sensor}/{KEY}")
+    sfx = "" if sensor == "moda" else f"_{sensor}"
+    ACTIONS = f"{WORK}/actions{sfx}.csv"
+    SUPERSEDED = f"{WORK}/superseded{sfx}.txt"
+    CHANGED = f"{WORK}/changed_days{sfx}.txt"
+    PENDING = f"{WORK}/pgs_pending{sfx}.json"
+
+
+configure("moda")
 # CMR ProductionDateTime also moves when files are re-ingested without a new
 # version (e.g. the 2022 move to OB_CLOUD: +7 weeks). A real reprocessing is
 # months newer; the downloaded file's processing_version is checked as well.
@@ -81,7 +98,7 @@ log = logging.getLogger("l2update")
 
 # ---------------------------------------------------------------- CMR
 def cmr_current(day):
-    """{granule time 'YYYYMMDDTHHMMSS': (production datetime, url, name)}"""
+    """{granule time 'YYYYMMDDTHHMMSS': (production datetime, url, name, day/night)}"""
     params = dict(collection_concept_id=COLLECTION, page_size=200,
                   temporal=f"{day:%Y-%m-%d}T00:00:00Z,{day:%Y-%m-%d}T23:59:59Z",
                   bounding_box=f"{C.BOX['west']},{C.BOX['south']},"
@@ -106,12 +123,13 @@ def cmr_current(day):
         if not prod or not url:
             continue
         name = os.path.basename(url)
-        if not name.startswith("AQUA_MODIS.") or ".L2.OC." not in name:
+        if not name.startswith(PREFIX + ".") or ".L2.OC." not in name:
             continue
         t = name.split(".")[1]
         p = dt.datetime.fromisoformat(prod.replace("Z", "+00:00"))
+        dn = u.get("DataGranule", {}).get("DayNightFlag", "Unspecified")
         if t not in out or p > out[t][0]:
-            out[t] = (p, url, name)
+            out[t] = (p, url, name, dn)
     return out
 
 
@@ -120,7 +138,7 @@ def local_versions(day):
     """{granule time: [(path, date_created datetime or None, kind)]}"""
     res = {}
     vers = {}
-    for f in glob.glob(f"{LOCAL}/AQUA_MODIS.{day:%Y%m%d}T*.L2.OC*.nc"):
+    for f in glob.glob(f"{LOCAL}/{PREFIX}.{day:%Y%m%d}T*.L2.OC*.nc"):
         b = os.path.basename(f)
         kind = "nrt" if ".NRT." in b else ("x" if ".x." in b else "final")
         try:
@@ -206,18 +224,23 @@ def save_pending(p):
 
 
 # ---------------------------------------------------------------- one day
-def update_day(day, dry_run):
+def update_day(day, dry_run, fill=False):
     now = dt.datetime.utcnow().strftime("%Y-%m-%dT%H:%M:%SZ")
     current = cmr_current(day)
     local, vers = local_versions(day)
     todo = outdated(local, current)
-    if dry_run or not todo:
-        return dict(day=f"{day:%Y%m%d}", n=len(todo), rows=[], pgs=[],
+    # granules NASA has (daytime) that we have no copy of at all
+    missing = sorted(t for t, c in current.items()
+                     if t not in local and c[3] != "Night") if fill else []
+    if dry_run or not (todo or missing):
+        return dict(day=f"{day:%Y%m%d}", n=len(todo), n_missing=len(missing),
+                    rows=[], pgs=[],
                     names=[f"{os.path.basename(f)}({vers.get(f, '?')})"
-                           for v in todo.values() for f in v])
+                           for v in todo.values() for f in v] +
+                          [f"{t}(missing)" for t in missing])
     rows, pgs, retired = [], [], []
     for t, stale in sorted(todo.items()):
-        prod, url, name = current[t]
+        prod, url, name, _ = current[t]
         dest = f"{LOCAL}/{name}"
         have_current = os.path.exists(dest) and dest not in stale
         if not have_current:
@@ -240,8 +263,15 @@ def update_day(day, dry_run):
                          f"{ver} produced {prod:%Y-%m-%d}"])
         pgs.append(dict(new=name, old=[b for b in map(os.path.basename, stale)
                                        if b != name]))
-    return dict(day=f"{day:%Y%m%d}", n=len(pgs), rows=rows, pgs=pgs,
-                names=retired)
+    for t in missing:
+        prod, url, name, _ = current[t]
+        tmp, ver = download(url, f"{LOCAL}/{name}")
+        os.replace(tmp, f"{LOCAL}/{name}")
+        rows.append([now, f"{day:%Y%m%d}", t, "filled", name,
+                     f"{ver} produced {prod:%Y-%m-%d}"])
+        pgs.append(dict(new=name, old=[]))
+    return dict(day=f"{day:%Y%m%d}", n=len(todo), n_missing=len(missing),
+                rows=rows, pgs=pgs, names=retired)
 
 
 # ---------------------------------------------------------------- pgs
@@ -286,14 +316,18 @@ def main():
     ap.add_argument("--workers", type=int, default=4)
     ap.add_argument("--dry-run", action="store_true", help="only list what would change")
     ap.add_argument("--pgs", action="store_true", help="also update /srv/pgs")
+    ap.add_argument("--sensor", default="moda", choices=sorted(C.SENSORS))
+    ap.add_argument("--fill-missing", action="store_true",
+                    help="also download daytime granules we have no copy of")
     args = ap.parse_args()
 
+    configure(args.sensor)
     C.check_mounts()
     os.makedirs(WORK, exist_ok=True)
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s",
                         handlers=[logging.StreamHandler(),
-                                  logging.FileHandler(f"{WORK}/update.log")])
-    lock = open(os.path.join(C.LOCK_DIR, "l2_update.lock"), "w")
+                                  logging.FileHandler(f"{WORK}/update_{args.sensor}.log")])
+    lock = open(os.path.join(C.LOCK_DIR, f"l2_update_{args.sensor}.lock"), "w")
     try:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
     except OSError:
@@ -308,9 +342,10 @@ def main():
         days = []
 
     pending = load_pending()
-    total = 0
+    total = nmiss = 0
     with cf.ProcessPoolExecutor(args.workers) as ex:   # HDF5 is not thread-safe
-        futs = {ex.submit(update_day, d, args.dry_run): d for d in days}
+        futs = {ex.submit(update_day, d, args.dry_run, args.fill_missing): d
+                for d in days}
         for fu in cf.as_completed(futs):
             d = futs[fu]
             try:
@@ -319,9 +354,11 @@ def main():
                 log.error("%s failed: %s", d, e)
                 continue
             total += r["n"]
+            nmiss += r["n_missing"]
             if args.dry_run:
-                if r["n"]:
-                    log.info("%s: %d outdated %s", r["day"], r["n"], " ".join(r["names"]))
+                if r["n"] or r["n_missing"]:
+                    log.info("%s: %d outdated, %d missing %s", r["day"], r["n"],
+                             r["n_missing"], " ".join(r["names"]))
                 continue
             if r["rows"]:
                 record(r["rows"])
@@ -329,9 +366,10 @@ def main():
                 append_lines(CHANGED, [r["day"]])
                 pending += r["pgs"]
                 save_pending(pending)
-                log.info("%s: %d granules updated", r["day"], r["n"])
-    log.info("%s: %d outdated granules in %d days",
-             "dry run" if args.dry_run else "done", total, len(days))
+                log.info("%s: %d granules updated, %d filled", r["day"], r["n"],
+                         r["n_missing"])
+    log.info("%s: %d outdated + %d missing granules in %d days",
+             "dry run" if args.dry_run else "done", total, nmiss, len(days))
     if args.pgs and not args.dry_run and pending:
         pending = push_pgs(pending)
         save_pending(pending)

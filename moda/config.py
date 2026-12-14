@@ -28,6 +28,18 @@ SHARED_L2_DIRS = {
 LOCAL_L2_ROOT = "/mnt/bay3/gom/L2_moda_local"
 L2_DIRS = [f"{LOCAL_L2_ROOT}/{k}" for k in SHARED_L2_DIRS]
 
+# Per-sensor L2 sources and local mirrors (used by sync_l2_local.py and
+# update_l2_reprocessed.py). VIIRS-SNPP: L2 only for now (no L3 yet; user,
+# 2026-12-13). VIIRS has no nflh, so no ABI.
+SENSORS = {
+    "moda": dict(prefix="AQUA_MODIS", collection="C3380708980-OB_CLOUD",  # MODISA_L2_OC
+                 shared=SHARED_L2_DIRS, local_root=LOCAL_L2_ROOT),
+    "vsnpp": dict(prefix="SNPP_VIIRS", collection="C3388381264-OB_CLOUD",  # VIIRSN_L2_OC
+                  shared={"r2022_OC": f"{PGS_ROOT}/L2_VSNPP_r2022/OC",
+                          "sub": f"{PGS_ROOT}/L2_VSNPP_sub"},
+                  local_root="/mnt/bay3/gom/L2_vsnpp_local"),
+}
+
 # ---------------------------------------------------------------- outputs
 MASTER_ROOT = "/mnt/bay4/gom"                        # local master (16 TB)
 MASTER_DAILY_DIR = f"{MASTER_ROOT}/L3_1D_moda_v2/OC"
