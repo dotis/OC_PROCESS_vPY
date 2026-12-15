@@ -1,20 +1,30 @@
-# DB_vpy — MODIS-Aqua ocean color pipeline (Gulf of Mexico)
+# DB_vpy — satellite L3 pipeline, Gulf of Mexico (MODIS-Aqua, VIIRS-SNPP)
 
 Python + OCSSW replacement for the IMaRS dashboard ocean color processing.
-Scope: **MODIS-Aqua, Gulf of Mexico (GOM) only** while the design is tested;
-other sensors (PACE, VIIRS, OLCI) come later.
+Scope: Gulf of Mexico (GOM). MODIS-Aqua ocean color (the reference design),
+MODIS-Aqua night SST4 and VIIRS-SNPP ocean color dailies; other sensors
+(PACE, OLCI) come later.
 
-Status (2026-12-15):
-- Daily L3 (`moda/make_daily_l3.py`): full record 2002-07-04 to 2026-12-12
-  built; all L2 on NASA's current processing (R2022.0.3 reprocessing of
+Status (2026-12-15, evening):
+- MODIS-Aqua OC daily L3 (`moda/make_daily_l3.py`): full record 2002-07-04 to
+  2026-12-12 built; all L2 on NASA's current processing (R2022.0.3 of
   mid-2021+ applied 2026-12-11); 3,201 missing edge-of-box granules
-  downloaded 2026-12-14, affected days being rebuilt.
+  downloaded 2026-12-14, affected days being rebuilt (done ~2026-12-16
+  07 UTC; then retry 29 days that failed on an NFS hiccup).
 - Climatologies + clim/anom layers (`moda/make_climatology.py`,
   `moda/add_anomalies.py`): written and tested; run after the rebuild.
-- VIIRS-SNPP: L2 only (mirrored locally; reprocessing/gap check next). No L3.
+- MODIS-Aqua night SST4 daily (`moda/make_daily_sst4.py`, section 3.6):
+  2025-01-01 to 2026-12-14 built, spot-tested vs legacy, live on ERDDAP
+  (`moda_sst4_1d_gom`). 2002-2024 still to build.
+- VIIRS-SNPP OC daily (`make_daily_l3.py --sensor vsnpp`, section 3.6b):
+  2025-2026 L2 filled from NASA, daily build + legacy spot test running.
+  2012-2024 (incl. 2,734 reprocessed 2022-2024 granules) still to do.
+- Built newest-first: 2025-2026 SST4 and VIIRS are needed by another
+  project.
 - Not yet written: download stage for new days, composites, time series,
-  nightly driver/email. Nothing here runs in cron yet. The operational system is still the
-MATLAB flow in `~/DB_files/DB_v24` (see "Ground rules").
+  nightly driver/email. Nothing here runs in cron yet. The operational
+  system is still the MATLAB flow in `~/DB_files/DB_v24` (see "Ground rules").
+- ERDDAP: new datasets are pushed only once finished (section 6e).
 
 Contact: Dan Otis (USF IMaRS).
 
@@ -178,6 +188,12 @@ $OCSSWROOT/bin/l2bin par=...
   back to 2002. Clim/anom layers follow once 2003–2022 is built.
 - Code: `moda/make_daily_sst4.py`; L2 via `--sensor moda_sst4` in
   `sync_l2_local.py` / `update_l2_reprocessed.py`.
+- Spot test 2026-12-15 (`pilot/compare_legacy_sst4.py`, 30 random dates
+  2025–2026; output `/mnt/bay3/gom/PILOT_moda_v2/legacy_compare_sst4/
+  spot_sst4_20261215/`): new − legacy median −0.005 °C, RMSD 0.14 °C,
+  r 0.99, 98% of cells within 0.5 °C; new vs NASA L3m 4-km median 0.000 °C.
+  Coverage +31% vs legacy (the legacy nearest-neighbour mosaic leaves holes
+  at swath and cloud edges).
 
 ### 3.6b VIIRS-SNPP ocean color dailies — decided 2026-12-15
 - `make_daily_l3.py --sensor vsnpp` (profile `config.OC_DAILY["vsnpp"]`):
@@ -397,25 +413,68 @@ the download stage (6d) takes over, reusing this logic.
    2021 reprocessing boundary; possibly Aqua orbit drift).
    `pilot/continuity_2021.py`.
 3. Nightly driver + status email; cron activation after observed runs.
+   Include: `update_l2_reprocessed.py` (finals, then `--nrt` tail) for
+   moda, moda_sst4, vsnpp; daily builds; `erddap/push_seashell.sh`. Pin
+   `/usr/bin/python3`.
 4. bay4 backup mirror.
+5. SST4 2002-2024 and VIIRS 2012-2024 dailies (VIIRS: replace the 2,734
+   outdated 2022-2024 granules first); clim/anom for SST4 and VIIRS.
+6. ERDDAP datasets for MODIS OC, VIIRS OC dailies (and composites) once
+   finished; lasting fix for the container's stale `datasets.xml`.
 
 ---
 
 ## 6e. ERDDAP (seashell)
 
-New datasets go to the ERDDAP server `seashell.marine.usf.edu` (the
-legacy crontab rsyncs to `/mnt/sd?/<sensor>_<product>_<period>_<region>`).
-`erddap/` holds one XML snippet per dataset (pasted into seashell's
-`datasets.xml`) and `erddap/push_seashell.sh`, which rsyncs from the local
-master on bay4 (`-u -d`, no delete).
+Server: `seashell.marine.usf.edu`, ERDDAP in a docker container
+(https://erddap.marine.usf.edu/erddap/). Policy (user, 2026-12-15): a new
+dataset is pushed only once it is finished (e.g. MODIS OC dailies after the
+rebuild and the clim/anom layers). The legacy gpt/MATLAB datasets stay until
+the user removes them.
 
-| datasetID | source | seashell dir | XML |
+| datasetID | source (local master) | seashell dir | status |
 |---|---|---|---|
-| `moda_sst4_1d_gom` | `/mnt/bay4/gom/L3_1D_moda_v2/SST4/` | `/mnt/sdb/moda_sst4_1d_gom/` | `erddap/moda_sst4_1d_gom.xml` |
+| `moda_sst4_1d_gom` | `/mnt/bay4/gom/L3_1D_moda_v2/SST4/` | `/mnt/sdb/moda_sst4_1d_gom/` | live 2026-12-15 (2025-01-01 → 2026-12-14) |
 
-The daily files have no time dimension: ERDDAP builds the time axis from the
-date in the file name (`***fileName,timeFormat=yyyyMMdd,...`). sst4 is
-packed (short, scale 0.005); ERDDAP serves it unpacked as degree_C.
+Adding a dataset:
+1. Files: `erddap/push_seashell.sh` (add a `push <local> <remote>` line)
+   rsyncs from bay4 (`-u -d`, no delete). The remote folder must exist and be
+   owned by dotis: the disk roots `/mnt/sd[bcd]` are root-owned, so create it
+   with `sudo mkdir` + `sudo chown dotis:imars-common` on seashell.
+2. XML: write `erddap/<datasetID>.xml` here (copy of record) and add it to
+   https://github.com/USF-IMARS/erddap-config as
+   `datasets/<datasetID>/dataset.xml` + `README.md` (the user commits there;
+   this machine's GitHub key is a deploy key for this repo only). CI rebuilds
+   `datasets.xml` on main; seashell's root cron pulls main every 30 min.
+3. **Restart the container**: `sudo docker restart erddap` on seashell.
+   docker-compose mounts `datasets.xml` as a single file, so after a git pull
+   the container still reads the old copy (2026-12-15: host had the SST4
+   entry, container did not). Lasting fix (not applied yet): mount the
+   folder instead, or restart from the pull cron when `datasets.xml` changes.
+4. Check https://erddap.marine.usf.edu/erddap/status.html. A brand-new
+   dataset is listed as failed on the first pass after a restart ("deferring
+   loading ... fileTable.nRows=0"); it loads on the second pass.
+
+Notes:
+- The daily files have no time dimension: ERDDAP builds the time axis from
+  the date in the file name (`***fileName,timeFormat=yyyyMMdd,...`). sst4 is
+  packed (short, scale 0.005); ERDDAP serves it unpacked as degree_C
+  (missing = NaN). Checked: ERDDAP value = file value.
+- ssh from manglillo: seashell's account home is `/srv/yin/dotis`, but
+  `/srv/yin` is not mounted there (not in its fstab; yinmaster is on a private
+  network). Fixed 2026-12-15 by creating `/srv/yin/dotis/.ssh` locally on
+  seashell with the `id_rsa` key. Key ssh had been failing since ~2026-08
+  (seashell disks remounted 2026-08-14), so the legacy crontab pushes
+  stopped then; they resume on their next runs.
+- Legacy crontab fixed 2026-12-15: `/mnt/sda` no longer exists on seashell;
+  the `s3a_olci_1d_florida` and `IMERG_monthly_global_precip` lines now target
+  `/mnt/sdd` (backup of the old crontab: `work/crontab_backup/`, not in git).
+- Removed 2026-12-15 (user): six short-window legacy 7-day files
+  (`*_20260601_20260603_*`, `*_20260602_20260603_*`, `*_20260603_20260603_*`,
+  `VSNPP_20260503_20260506_7D_GOM_SSTN.nc`) from seashell and from the pgs
+  `MEAN_7D_*` folders. They duplicated the end date of a full week, so
+  ERDDAP refused to load moda_oc_7d_gom/seus, vsnpp_oc_7d_seus and
+  vsnpp_sstn_7d_gom/seus ("AxisVariable=time has tied values").
 
 ## 7. Monitoring: daily status email
 
