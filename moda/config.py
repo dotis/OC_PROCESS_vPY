@@ -100,7 +100,7 @@ PIPELINE_VERSION = "moda_v2 2026-12"
 # monthly (monthly composites). Built from the daily files.
 CLIM_BASE = (2003, 2022)                 # inclusive years
 CLIM_BANDS = ["chlor_a", "Kd_490", "Rrs_667", "nflh", "par", "ABI"]
-GEOMETRIC_BANDS = ["chlor_a", "Kd_490"]  # means in log10 space
+GEOMETRIC_BANDS = ["chlor_a", "Kd_490"]  # means in log10 space everywhere (user 2026-12-15)
 CLIM_MIN_YEARS = 3       # clim mean set to fill where fewer years had data
 CLIM_EXCLUDE_STRAY = [STRAY_ONLY]        # straylight level 2 not used
 CLIM_VERSION = "clim_v1"                 # bump when the method changes

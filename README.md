@@ -141,8 +141,10 @@ $OCSSWROOT/bin/l2bin par=...
 ### 3.5 Products, means, anomalies
 - Daily bands: `chlor_a, Kd_490, Rrs_667, nflh, par, ABI, STRAYLIGHT_MASK`
   (ABI = nflh / (1 + (Rrs_547 − 0.0015) × 80), Hu & Feng 2016).
-- **chlor_a means are geometric** (log10 space) everywhere: composites,
-  climatologies, time-series spatial means. Other products: arithmetic.
+- **chlor_a and Kd_490 means are geometric** (log10 space) everywhere:
+  composites, climatologies, time-series spatial means (user: chlor_a
+  2026-12-07, Kd_490 2026-12-15; both are log-normally distributed). Other
+  products: arithmetic. Set once in `config.GEOMETRIC_BANDS`.
 - **Climatology and anomaly layers in every L3 file** (daily, 8-day,
   monthly; user, 2026-12-15): `<var>_clim`, `<var>_anom` for each product
   (chlor_a, Kd_490, Rrs_667, nflh, par, ABI). Two climatology sets only
