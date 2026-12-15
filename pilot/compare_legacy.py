@@ -25,12 +25,18 @@ binary mask over cells valid in both (straylight_crosstab.csv).
 
 Output goes to a new run folder on the local disk:
   /mnt/bay3/gom/PILOT_moda_v2/legacy_compare/<run name>/
+  (VIIRS: .../legacy_compare_vsnpp/<run name>/)
+
+--sensor vsnpp: new VIIRS-SNPP dailies (L3_1D_snpp_v2) vs legacy
+L3_1D_VSNPP/OC for chlor_a, Kd_490, Rrs_671 (the legacy VIIRS files have no
+par; VIIRS has no nflh/ABI).
 
 Usage:
   /usr/bin/python3 pilot/compare_legacy.py                  # all available dates
   /usr/bin/python3 pilot/compare_legacy.py --dates 2012-06-14 2026-11-25
   /usr/bin/python3 pilot/compare_legacy.py --max-dates 30   # evenly spaced sample
   /usr/bin/python3 pilot/compare_legacy.py --random 40 --seed 1   # random spot test
+  /usr/bin/python3 pilot/compare_legacy.py --sensor vsnpp --random 30 --seed 1
 """
 import argparse
 import csv
@@ -53,22 +59,38 @@ OUT_ROOT = "/mnt/bay3/gom/PILOT_moda_v2/legacy_compare"   # local; pgs unreliabl
 CMR = "https://cmr.earthdata.nasa.gov/search/granules.json"
 FLH = {"final": "C3380709159-OB_CLOUD", "nrt": "C3380709143-OB_CLOUD"}
 
+LETTER = "A"
+SENSOR_NAME = "MODIS-Aqua"
+NEW_BANDS_EXTRA = ["nflh"]       # read from new files beyond LEGACY_BANDS
 LOG_BANDS = ["chlor_a", "Kd_490"]
 LIN_BANDS = ["Rrs_667", "par", "ABI", "nflh"]
 LEGACY_BANDS = ["chlor_a", "Kd_490", "Rrs_667", "par", "ABI"]
 DISPLAY = {"chlor_a": ("log", 0.01, 30), "Kd_490": ("log", 0.01, 3),
            "Rrs_667": ("lin", 0, 0.004), "ABI": ("lin", -0.05, 0.5),
-           "nflh": ("lin", -0.05, 0.5), "par": ("lin", 0, 70)}
+           "nflh": ("lin", -0.05, 0.5), "par": ("lin", 0, 70),
+           "Rrs_671": ("lin", 0, 0.004)}
+
+
+def use_sensor(sensor):
+    global NEW_DIR, LEGACY_DIR, OUT_ROOT, LETTER, SENSOR_NAME, NEW_BANDS_EXTRA
+    global LIN_BANDS, LEGACY_BANDS
+    if sensor == "vsnpp":
+        NEW_DIR = "/mnt/bay3/gom/L3_1D_snpp_v2/OC"
+        LEGACY_DIR = "/srv/pgs/rois2/gom/L3_1D_VSNPP/OC"
+        OUT_ROOT = "/mnt/bay3/gom/PILOT_moda_v2/legacy_compare_vsnpp"
+        LETTER, SENSOR_NAME, NEW_BANDS_EXTRA = "V", "VIIRS-SNPP", []
+        LEGACY_BANDS = ["chlor_a", "Kd_490", "Rrs_671"]
+        LIN_BANDS = ["Rrs_671"]
 
 
 # ---------------------------------------------------------------- readers
 def read_new(ymd):
-    path = f"{NEW_DIR}/A{ymd}_GOM_OC_1D.nc"
+    path = f"{NEW_DIR}/{LETTER}{ymd}_GOM_OC_1D.nc"
     with Dataset(path) as ds:
         if "pipeline_version" not in ds.ncattrs():
             return None                           # old-py file, not rebuilt yet
         out = {v: np.ma.filled(ds[v][:].astype("f8"), np.nan)
-               for v in LEGACY_BANDS + ["nflh"]}
+               for v in LEGACY_BANDS + NEW_BANDS_EXTRA}
         out["stray"] = np.ma.filled(ds["STRAYLIGHT_MASK"][:].astype("f8"), np.nan)
         out["lat"] = np.asarray(ds["lat"][:], "f8")
         out["lon"] = np.asarray(ds["lon"][:], "f8")
@@ -86,7 +108,7 @@ def nearest_index(src, dst):
 
 
 def read_legacy(ymd, lat, lon):
-    path = f"{LEGACY_DIR}/A{ymd}_GOM_OC_1D.nc"
+    path = f"{LEGACY_DIR}/{LETTER}{ymd}_GOM_OC_1D.nc"
     if not os.path.exists(path):
         return None
     with Dataset(path) as ds:
@@ -113,7 +135,7 @@ def input_match(ymd):
     """Compare the L2 files behind the legacy file (gpt 'sources' group) with
     the new file's input_granules. Different versions (NRT vs final) of the
     same granule explain most value differences."""
-    with Dataset(f"{LEGACY_DIR}/A{ymd}_GOM_OC_1D.nc") as ds:
+    with Dataset(f"{LEGACY_DIR}/{LETTER}{ymd}_GOM_OC_1D.nc") as ds:
         src = []
         def walk(g):
             for k in g.ncattrs():
@@ -123,7 +145,7 @@ def input_match(ymd):
             for sub in g.groups.values():
                 walk(sub)
         walk(ds)
-    with Dataset(f"{NEW_DIR}/A{ymd}_GOM_OC_1D.nc") as ds:
+    with Dataset(f"{NEW_DIR}/{LETTER}{ymd}_GOM_OC_1D.nc") as ds:
         new = ds.getncattr("input_granules").split("\n")
     key = lambda n: n.split(".L2.")[0]
     lk = {key(n): ".NRT." in n for n in src}
@@ -276,7 +298,7 @@ def plot_day(ymd, panels, path):
     for row, (band, refname, ext_ref, ref, ext_new, new, ext_d, dref, dnew) in \
             zip(axs, panels):
         for ax, img, ext, title in [(row[0], ref, ext_ref, f"{band}: {refname}"),
-                                    (row[1], new, ext_new, f"{band}: new (moda_v2)")]:
+                                    (row[1], new, ext_new, f"{band}: new (v2)")]:
             ax.set_facecolor("0.85")
             im = ax.imshow(img, extent=ext, norm=norm_for(band), interpolation="nearest")
             ax.set_title(f"{title}\nvalid {int(np.isfinite(img).sum()):,}", fontsize=9)
@@ -288,15 +310,15 @@ def plot_day(ymd, panels, path):
         row[2].set_title(lab, fontsize=9)
         fig.colorbar(im, ax=row[2], shrink=0.8)
         scatter(row[3], band, dnew, dref)
-    fig.suptitle(f"MODIS-Aqua GOM {ymd}: new daily L3 vs references", fontsize=13)
+    fig.suptitle(f"{SENSOR_NAME} GOM {ymd}: new daily L3 vs references", fontsize=13)
     fig.savefig(path, dpi=70)
     plt.close(fig)
 
 
 # ---------------------------------------------------------------- main
 def available_dates():
-    new = {os.path.basename(f)[1:9] for f in glob.glob(f"{NEW_DIR}/A*_GOM_OC_1D.nc")}
-    old = {os.path.basename(f)[1:9] for f in glob.glob(f"{LEGACY_DIR}/A*_GOM_OC_1D.nc")}
+    new = {os.path.basename(f)[1:9] for f in glob.glob(f"{NEW_DIR}/{LETTER}*_GOM_OC_1D.nc")}
+    old = {os.path.basename(f)[1:9] for f in glob.glob(f"{LEGACY_DIR}/{LETTER}*_GOM_OC_1D.nc")}
     return sorted(new & old)
 
 
@@ -312,7 +334,13 @@ def main():
                     help="seed for --random (recorded in run_info.txt)")
     ap.add_argument("--name", help="run folder name (default: spot_<UTC time>)")
     ap.add_argument("--no-nflh", action="store_true", help="skip NASA FLH download")
+    ap.add_argument("--sensor", default="moda", choices=["moda", "vsnpp"])
+    ap.add_argument("--start", help="YYYY-MM-DD: sample only dates from here")
+    ap.add_argument("--end", help="YYYY-MM-DD: sample only dates up to here")
     args = ap.parse_args()
+    use_sensor(args.sensor)
+    if args.sensor == "vsnpp":
+        args.no_nflh = True
     import datetime as dt
     now = dt.datetime.now(dt.timezone.utc)
     OUT = f"{OUT_ROOT}/{args.name or now.strftime('spot_%Y%m%d_%H%M')}"
@@ -320,6 +348,10 @@ def main():
         raise SystemExit(f"{OUT} exists - choose another --name")
 
     dates = [d.replace("-", "") for d in args.dates] if args.dates else available_dates()
+    if args.start:
+        dates = [d for d in dates if d >= args.start.replace("-", "")]
+    if args.end:
+        dates = [d for d in dates if d <= args.end.replace("-", "")]
     if args.max_dates and len(dates) > args.max_dates:
         idx = np.linspace(0, len(dates) - 1, args.max_dates).round().astype(int)
         dates = [dates[i] for i in idx]
@@ -399,7 +431,7 @@ def main():
                         allcells = cells
                 panels.append(("nflh", f"NASA L3m DAY 4km ({kind})", oext, oflh,
                                ext, new["nflh"], oext, oflh, allcells))
-        plot_day(ymd, panels, f"{OUT}/days/A{ymd}_compare.png")
+        plot_day(ymd, panels, f"{OUT}/days/{LETTER}{ymd}_compare.png")
         print(f"{ymd}: done", flush=True)
 
     if not rows:
