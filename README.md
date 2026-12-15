@@ -4,10 +4,16 @@ Python + OCSSW replacement for the IMaRS dashboard ocean color processing.
 Scope: **MODIS-Aqua, Gulf of Mexico (GOM) only** while the design is tested;
 other sensors (PACE, VIIRS, OLCI) come later.
 
-Status (2026-12-07): design decided, pilot done. **Stage 2 (daily L3,
-`moda/make_daily_l3.py`) written and backfilling 2002-07-04 to 2026-12-06**
-(started 21:31 ET, newest first). Other stages not yet written. Nothing here
-runs in cron yet. The operational system is still the
+Status (2026-12-15):
+- Daily L3 (`moda/make_daily_l3.py`): full record 2002-07-04 to 2026-12-12
+  built; all L2 on NASA's current processing (R2022.0.3 reprocessing of
+  mid-2021+ applied 2026-12-11); 3,201 missing edge-of-box granules
+  downloaded 2026-12-14, affected days being rebuilt.
+- Climatologies + clim/anom layers (`moda/make_climatology.py`,
+  `moda/add_anomalies.py`): written and tested; run after the rebuild.
+- VIIRS-SNPP: L2 only (mirrored locally; reprocessing/gap check next). No L3.
+- Not yet written: download stage for new days, composites, time series,
+  nightly driver/email. Nothing here runs in cron yet. The operational system is still the
 MATLAB flow in `~/DB_files/DB_v24` (see "Ground rules").
 
 Contact: Dan Otis (USF IMaRS).
@@ -137,16 +143,21 @@ $OCSSWROOT/bin/l2bin par=...
   (ABI = nflh / (1 + (Rrs_547 − 0.0015) × 80), Hu & Feng 2016).
 - **chlor_a means are geometric** (log10 space) everywhere: composites,
   climatologies, time-series spatial means. Other products: arithmetic.
-- **Climatology and anomaly layers in all outputs** (daily and composites):
-  `<var>_clim`, `<var>_anom`. Daily anomalies use the **8-day climatology**
-  window containing the date; composites use the matching 8-day or monthly
-  climatology.
+- **Climatology and anomaly layers in every L3 file** (daily, 8-day,
+  monthly; user, 2026-12-15): `<var>_clim`, `<var>_anom` for each product
+  (chlor_a, Kd_490, Rrs_667, nflh, par, ABI). Two climatology sets only
+  (user, 2026-12-11): **8-day** (fixed day-of-year bins 1–8, 9–16, …,
+  361–366) for daily and 8-day files, and **monthly** for monthly files.
+  Details and file names: section 6c.
 - chlor_a has two anomaly bands: `chlor_a_anom` (difference, mg m⁻³,
   legacy-compatible) and `chlor_a_anom_log` (log10(chl / chl_clim); +0.3 ≈ 2×,
   −0.3 ≈ ½). Other products: difference only (nflh and ABI can be negative).
 - Climatology method: per-year means per window first, then the mean of the
-  years, so every year counts equally. Base period 2003–2022.
-- File sizes grow with the extra layers; may be reduced for PACE.
+  years, so every year counts equally. Base period 2003–2022. Straylight
+  level 2 excluded from the climatology.
+- The added layers are stored to 3 significant digits (rounding ≤ 0.05%);
+  even so a daily file grows from ~5 MB to ~27 MB (the clim layers are
+  dense full-grid fields).
 
 ### 3.6 Rebuild rules
 - Each daily file records its input granule list. A day is rebuilt when that
@@ -170,7 +181,11 @@ $OCSSWROOT/bin/l2bin par=...
 | `/mnt/bay4/pgs_backup/` | planned backup mirror of `/srv/pgs/rois2/gom` (incl. legacy) | planned |
 | `/srv/pgs/rois2/gom/L2_MODA_r2022/OC/` | L2 inputs (shared, read-only for new code) | shared |
 | `/srv/pgs/rois2/gom/L3_1D_moda_v2/OC/` | published copy of the new daily L3 (`moda/publish_pgs.py` catches up after outages; old-py files of the same name are overwritten as days are rebuilt) | new |
-| `/srv/pgs/rois2/gom/L3_CLIM_moda_v2/OC/` | new climatologies | new |
+| `/mnt/bay3/gom/L2_vsnpp_local/{r2022_OC,sub}` | local copy of the VIIRS-SNPP L2 OC files (L2 only, no L3 yet) | new |
+| `/mnt/bay4/gom/L2_superseded/`, `L2_superseded_vsnpp/` | old L2 versions replaced by `update_l2_reprocessed.py` (backup) | new |
+| `/mnt/bay4/gom/L3_CLIM_moda_v2/OC/` | **local master** of the climatologies (58 files, section 6c) | new |
+| `/mnt/bay3/gom/L3_CLIM_moda_v2/OC/` | SSD working copy of the climatologies (read by `add_anomalies.py`) | new |
+| `/srv/pgs/rois2/gom/L3_CLIM_moda_v2/OC/` | published copy of the climatologies | new |
 | `/srv/pgs/rois2/gom/MEAN_8D_moda_v2/OC/`, `MEAN_MO_moda_v2/OC/` | new composites | new |
 | `/srv/pgs/rois2/gom/PILOT_moda_v2/` | pilot outputs (section 5) | new |
 | `/srv/pgs/rois2/gom/L3_1D_MODA/`, `MEAN_*_MODA/`, `csv_ts_data/` | legacy MATLAB outputs | MATLAB, do not touch |
@@ -250,15 +265,95 @@ cd /srv/yin/dotis/DB_files/DB_vpy
   `work/logs/daily_l3_backfill_20261208.out`. Use at most ~24 of the 40
   cores: the server is shared. A final pass over the full range afterwards
   retries the failed days (6 in run 1: 5 pgs outage, 1 corrupt input).
-- Daily files do not yet have clim/anom layers (they need the
-  climatologies); they will be rewritten whole when those exist.
+- Later runs: run 3 (2026-12-11) catch-up and failed-day retries; the
+  2021-06..2025-06 rebuild after the L2 reprocessing update (2026-12-11/12,
+  1,414 days); the edge-granule gap-fill rebuild (2026-12-14, ~2,985 days).
+- `make_daily_l3.py` writes dailies **without** clim/anom layers;
+  `add_anomalies.py` must run after it (section 6c).
+- 2020-09-02 style days (valid chlor_a, no valid nflh) are written with
+  all-fill nflh/ABI and a global `empty_bin_passes` attribute.
 
-## 6a. Still to build
+## 6b. L2 inputs: reprocessing check and gap fill (`moda/update_l2_reprocessed.py`)
+
+NASA reprocesses L2 now and then (MODIS-Aqua mid-2021+ was reprocessed to
+R2022.0.3 in 2026-07; our copies were R2022.0.1/0.2, and nflh differed by up
+to −40% from NASA). The script compares every local granule with NASA's
+catalog (CMR, collection per sensor in `config.SENSORS`):
+- **Outdated**: CMR's newest entry was produced >90 days after the local
+  file's `date_created`, or the local file is NRT and a final exists. The
+  current granule is downloaded, checked (HDF5 signature, opens, has
+  chlor_a), and a download with the same `processing_version` is discarded.
+- **Missing** (`--fill-missing`): daytime granules NASA lists in the box that
+  we never had. For MODIS-Aqua these were 3,201 edge-of-box granules (the
+  old subscription cut-outs skipped swaths with only a sliver in the box).
+- Old files are **moved** to `/mnt/bay4/gom/L2_superseded*/` (never
+  deleted); `--pgs` also updates the shared folder on `/srv/pgs` (old files
+  there removed only after a same-size backup is confirmed; queued if pgs
+  is down). Retired names go to `work/l2_update/superseded*.txt`, which
+  `sync_l2_local.py` excludes. Every action: `work/l2_update/actions*.csv`.
+- Days whose inputs changed are rebuilt by `make_daily_l3.py` (input list
+  changes are detected; same-name replacements need `--force` with the dates
+  in `work/l2_update/changed_days*.txt`).
+- Real outages (NASA has no daytime granules): 2002-07-30→08-06,
+  2002-09-12, 2007-12-02, 2022-03-31→04-16, 2024-10-11.
+
+```bash
+/usr/bin/python3 moda/update_l2_reprocessed.py --start 2021-01-01 --end 2025-12-31 --dry-run
+/usr/bin/python3 moda/update_l2_reprocessed.py --start 2002-07-04 --end 2026-12-12 --fill-missing --workers 4
+/usr/bin/python3 moda/update_l2_reprocessed.py --sensor vsnpp --start 2012-01-01 --end 2026-12-12 --dry-run --fill-missing
+/usr/bin/python3 moda/sync_l2_local.py --sensor vsnpp      # VIIRS-SNPP L2 OC mirror
+```
+The legacy MATLAB fetching and the OB.DAAC subscriptions will be dropped;
+the download stage (6d) takes over, reusing this logic.
+
+## 6c. Climatologies and clim/anom layers
+
+**Climatologies** (`moda/make_climatology.py`), built from the daily files:
+
+| Set | Bins | File name | Used by |
+|---|---|---|---|
+| 8-day | 46 fixed DOY bins (1–8, …, 353–360, 361–366) | `GOM_MODA_OC_CLIM_8D_D<ddd>-<ddd>_2003-2022.nc` | daily and 8-day files |
+| monthly | 12 calendar months | `GOM_MODA_OC_CLIM_MO_M<mm>_2003-2022.nc` | monthly files |
+
+- Per pixel and year: mean of that year's daily values in the bin
+  (geometric for chlor_a and Kd_490); then the mean of the yearly means.
+  Base period 2003–2022 (`config.CLIM_BASE`). Straylight level 2 excluded.
+  Mean set to fill where fewer than 3 years had data (`CLIM_MIN_YEARS`).
+- Variables per product `<b>`: `<b>` (mean), `<b>_sd` (interannual SD of the
+  yearly means; log10 units for chlor_a/Kd_490), `<b>_nyears`, `<b>_ndays`.
+  Global attributes record the method, base period, years used and inputs.
+- Written to bay3, copied to the bay4 master and `/srv/pgs` (paths in
+  section 4). Existing files are kept unless `--force`; a method change
+  bumps `CLIM_VERSION`.
+
+**Clim/anom layers** (`moda/add_anomalies.py`) added to each daily file:
+`<b>_clim` (from the 8-day climatology bin of the date), `<b>_anom` =
+`<b>` − `<b>_clim`, and `chlor_a_anom_log` = log10(chlor_a / chlor_a_clim).
+- The daily file is rewritten whole (.part → read-back → rename); all
+  original variables and attributes are copied unchanged.
+- Global attributes `anomaly_climatology`, `anomaly_climatology_created`,
+  `anomaly_base_period`, `anomaly_method`, … record which climatology was
+  used; a file already carrying the same climatology is skipped.
+- Anomalies are given for all cells with data, including straylight cells:
+  screen with `STRAYLIGHT_MASK` as for the product bands.
+- Shares `make_daily_l3.py`'s lock, so the two never run at once.
+
+```bash
+/usr/bin/python3 moda/make_climatology.py --workers 8                  # all 58 files
+/usr/bin/python3 moda/add_anomalies.py --start 2002-07-04 --end 2026-12-12 --workers 12
+```
+
+## 6d. Still to build
 
 1. Download stage (bounding-box CMR search, final lookback ~9 months, NRT
    tail). The shared archive has finals only to 2026-05-31 and NRT to
    2026-11-16; later days currently come from the subscription folder.
-2. Climatologies, composites, daily clim/anom layers, time series.
+2. 8-day and monthly composites (each with clim/anom layers from the
+   matching climatology), time series.
+   Check before trusting recent nflh/ABI anomalies: deep-Gulf nflh is
+   ~25–40% above the 2015–2020 range from late 2023 on (no step at the
+   2021 reprocessing boundary; possibly Aqua orbit drift).
+   `pilot/continuity_2021.py`.
 3. Nightly driver + status email; cron activation after observed runs.
 4. bay4 backup mirror.
 

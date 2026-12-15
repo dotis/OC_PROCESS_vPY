@@ -94,6 +94,31 @@ STRAY_USE = (
 
 PIPELINE_VERSION = "moda_v2 2026-12"
 
+# ---------------------------------------------------------------- climatology
+# Decided 2026-12-07/11/15 (README 3.5, 6b). Two sets: 8-day (fixed DOY bins
+# 1-8, 9-16, ..., 361-366; used for daily AND 8-day composite anomalies) and
+# monthly (monthly composites). Built from the daily files.
+CLIM_BASE = (2003, 2022)                 # inclusive years
+CLIM_BANDS = ["chlor_a", "Kd_490", "Rrs_667", "nflh", "par", "ABI"]
+GEOMETRIC_BANDS = ["chlor_a", "Kd_490"]  # means in log10 space
+CLIM_MIN_YEARS = 3       # clim mean set to fill where fewer years had data
+CLIM_EXCLUDE_STRAY = [STRAY_ONLY]        # straylight level 2 not used
+CLIM_VERSION = "clim_v1"                 # bump when the method changes
+ANOM_SIGNIFICANT_DIGITS = 3   # *_clim/*_anom layers in L3 files (size; <=0.05% rounding)
+MASTER_CLIM_DIR = f"{MASTER_ROOT}/L3_CLIM_moda_v2/OC"   # local master
+FAST_CLIM_DIR = f"{FAST_ROOT}/L3_CLIM_moda_v2/OC"       # SSD working copy
+PGS_CLIM_DIR = f"{PGS_ROOT}/L3_CLIM_moda_v2/OC"         # published copy
+
+
+def clim_name(kind, idx):
+    """kind '8D' (idx 0..45) or 'MO' (idx 0..11) -> file name."""
+    y0, y1 = CLIM_BASE
+    if kind == "8D":
+        d0 = 8 * idx + 1
+        d1 = min(d0 + 7, 366)
+        return f"GOM_MODA_OC_CLIM_8D_D{d0:03d}-{d1:03d}_{y0}-{y1}.nc"
+    return f"GOM_MODA_OC_CLIM_MO_M{idx + 1:02d}_{y0}-{y1}.nc"
+
 
 def check_mounts():
     """Refuse to run if a disk is missing (fstab uses nofail: an unmounted
