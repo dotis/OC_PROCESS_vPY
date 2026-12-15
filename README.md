@@ -204,6 +204,7 @@ $OCSSWROOT/bin/l2bin par=...
 | `/mnt/bay3/gom/L2_moda_sst4_local/{r2022_SST4,sub}` | local mirror of the MODIS-Aqua SST4 L2 (only `*.L2.SST4*`) | new |
 | `/mnt/bay4/gom/L3_1D_moda_v2/SST4/`, `/mnt/bay3/gom/L3_1D_moda_v2/SST4/` | night SST4 dailies `A<yyyymmdd>_GOM_SST4_1D.nc` (master, SSD copy); state in `/mnt/bay3/gom/state_moda_v2/daily_sst4/` | new |
 | `/srv/pgs/rois2/gom/L3_1D_moda_v2/SST4/` | published copy of the SST4 dailies | new |
+| `seashell:/mnt/sdb/moda_sst4_1d_gom/` | ERDDAP copy of the SST4 dailies (section 6e) | new |
 | `/mnt/bay3/gom/L2_vsnpp_local/{r2022_OC,sub}` | local copy of the VIIRS-SNPP L2 OC files (L2 only, no L3 yet) | new |
 | `/mnt/bay4/gom/L2_superseded/`, `L2_superseded_vsnpp/` | old L2 versions replaced by `update_l2_reprocessed.py` (backup) | new |
 | `/mnt/bay4/gom/L3_CLIM_moda_v2/OC/` | **local master** of the climatologies (58 files, section 6c) | new |
@@ -381,6 +382,22 @@ the download stage (6d) takes over, reusing this logic.
 4. bay4 backup mirror.
 
 ---
+
+## 6e. ERDDAP (seashell)
+
+New datasets go to the ERDDAP server `seashell.marine.usf.edu` (the
+legacy crontab rsyncs to `/mnt/sd?/<sensor>_<product>_<period>_<region>`).
+`erddap/` holds one XML snippet per dataset (pasted into seashell's
+`datasets.xml`) and `erddap/push_seashell.sh`, which rsyncs from the local
+master on bay4 (`-u -d`, no delete).
+
+| datasetID | source | seashell dir | XML |
+|---|---|---|---|
+| `moda_sst4_1d_gom` | `/mnt/bay4/gom/L3_1D_moda_v2/SST4/` | `/mnt/sdb/moda_sst4_1d_gom/` | `erddap/moda_sst4_1d_gom.xml` |
+
+The daily files have no time dimension: ERDDAP builds the time axis from the
+date in the file name (`***fileName,timeFormat=yyyyMMdd,...`). sst4 is
+packed (short, scale 0.005); ERDDAP serves it unpacked as degree_C.
 
 ## 7. Monitoring: daily status email
 
