@@ -1,6 +1,7 @@
 <!--
   ERDDAP dataset: MODIS-Aqua daily night SST4, Gulf of Mexico, 1 km (new pipeline).
-  Paste into seashell's datasets.xml (inside <erddapDatasets>).
+  Lives in github.com/USF-IMARS/erddap-config as datasets/moda_sst4_1d_gom/dataset.xml
+  (merging to main rebuilds datasets.xml; seashell pulls main every 30 min).
 
   Files:  A<yyyymmdd>_GOM_SST4_1D.nc  (lat, lon) - no time dimension in the
           files; ERDDAP takes time from the file name (***fileName axis).
@@ -13,7 +14,7 @@
 -->
 <dataset type="EDDGridFromNcFiles" datasetID="moda_sst4_1d_gom" active="true">
     <reloadEveryNMinutes>1440</reloadEveryNMinutes>
-    <updateEveryNMillis>-1</updateEveryNMillis>
+    <updateEveryNMillis>10000</updateEveryNMillis>
     <fileDir>/mnt/sdb/moda_sst4_1d_gom/</fileDir>
     <fileNameRegex>A\d{8}_GOM_SST4_1D\.nc</fileNameRegex>
     <recursive>false</recursive>
