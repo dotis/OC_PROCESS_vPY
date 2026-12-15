@@ -36,10 +36,12 @@ L2_DIRS = [f"{LOCAL_L2_ROOT}/{k}" for k in SHARED_L2_DIRS]
 # update_l2_reprocessed.py); fill_skip: CMR DayNightFlag values NOT gap-filled.
 SENSORS = {
     "moda": dict(prefix="AQUA_MODIS", collection="C3380708980-OB_CLOUD",  # MODISA_L2_OC
+                 nrt_collection="C3380708978-OB_CLOUD",                   # MODISA_L2_OC_NRT
                  product="OC", check_var="chlor_a", archive="r2022_OC",
                  fill_skip=("Night",),
                  shared=SHARED_L2_DIRS, local_root=LOCAL_L2_ROOT),
     "vsnpp": dict(prefix="SNPP_VIIRS", collection="C3388381264-OB_CLOUD",  # VIIRSN_L2_OC
+                  nrt_collection="C3388381281-OB_CLOUD",                   # VIIRSN_L2_OC_NRT
                   product="OC", check_var="chlor_a", archive="r2022_OC",
                   fill_skip=("Night",),
                   shared={"r2022_OC": f"{PGS_ROOT}/L2_VSNPP_r2022/OC",
@@ -49,6 +51,7 @@ SENSORS = {
     # NASA; collection is on OB_DAAC (not OB_CLOUD). The MATLAB subscription
     # folder mixes OC and SST4; only *.L2.SST4* files are mirrored.
     "moda_sst4": dict(prefix="AQUA_MODIS", collection="C1615905764-OB_DAAC",  # MODISA_L2_SST4
+                      nrt_collection="C1641945453-OB_DAAC",                   # MODISA_L2_SST4_NRT
                       product="SST4", check_var="sst4", archive="r2022_SST4",
                       fill_skip=("Day",),
                       shared={"r2022_SST4": f"{PGS_ROOT}/L2_MODA_r2022/SST4",
@@ -109,6 +112,34 @@ STRAY_USE = (
     "otherwise in the derived product's metadata.")
 
 PIPELINE_VERSION = "moda_v2 2026-12"
+
+# ---------------------------------------------------------------- per-sensor OC daily
+# make_daily_l3.py --sensor <key>. Same flag mask, straylight passes and grid
+# for both sensors. VIIRS-SNPP: no nflh, so no flh pass and no ABI (user
+# 2026-12-13); red band Rrs_671. Its dailies go to the *_snpp_v2 folders the
+# earlier Python attempt used (same file names; old files overwritten as days
+# are rebuilt, as for MODIS).
+VSNPP_BANDS = ["chlor_a", "Kd_490", "Rrs_671", "par"]
+OC_DAILY = {
+    "moda": dict(name="MODIS-Aqua", prefix="AQUA_MODIS", letter="A",
+                 l2_dirs=L2_DIRS, bin_groups=BIN_GROUPS, products=PRODUCTS,
+                 abi=True, area_weighting=AREA_WEIGHTING,
+                 master=MASTER_DAILY_DIR, fast=FAST_DAILY_DIR, pgs=DAILY_DIR,
+                 state=STATE_DIR, lock="daily_l3.lock"),
+    "vsnpp": dict(name="VIIRS-SNPP", prefix="SNPP_VIIRS", letter="V",
+                  l2_dirs=[f"{SENSORS['vsnpp']['local_root']}/{k}"
+                           for k in SENSORS["vsnpp"]["shared"]],
+                  bin_groups={"main": VSNPP_BANDS}, products=VSNPP_BANDS,
+                  # aw=2 (user 2026-12-15): aw=3 took 854 s vs 25 s per pass
+                  # (750-m pixels); chlor_a median diff 0.12%, Kd/par 0%, same
+                  # coverage. MODIS OC keeps aw=3.
+                  abi=False, area_weighting=2,
+                  master=f"{MASTER_ROOT}/L3_1D_snpp_v2/OC",
+                  fast=f"{FAST_ROOT}/L3_1D_snpp_v2/OC",
+                  pgs=f"{PGS_ROOT}/L3_1D_snpp_v2/OC",
+                  state=f"{FAST_ROOT}/state_snpp_v2/daily",
+                  lock="daily_l3_vsnpp.lock"),
+}
 
 # ---------------------------------------------------------------- SST4 daily
 # Night 4-um SST (user 2026-12-15): quality 0-1 (best+good; legacy SNAP

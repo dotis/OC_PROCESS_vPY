@@ -33,6 +33,11 @@ With --fill-missing, granules NASA has that we have no copy of are
 downloaded too (gap fill; recorded as "filled"): daytime for OC, night for
 SST4.
 
+With --nrt, the NRT collection is searched instead and only granules we hold
+in no version (in any local folder) are downloaded: the NRT tail for days
+NASA has not finalised yet (finals lag a few weeks). A later normal run
+replaces them with finals (NRT counts as outdated once a final exists).
+
 Every action is appended to work/l2_update/actions.csv. The superseded
 names are listed in work/l2_update/superseded.txt, which sync_l2_local.py
 excludes so the add-only mirror does not bring them back.
@@ -70,14 +75,17 @@ CMR = "https://cmr.earthdata.nasa.gov/search/granules.umm_json"
 WORK = os.path.join(C.CODE_DIR, "work", "l2_update")
 
 
-def configure(sensor):
+def configure(sensor, nrt=False):
     """Set the per-sensor globals (before worker processes are forked).
-    MODIS-Aqua keeps the original file names; other sensors get a suffix."""
-    global SENSOR, PREFIX, COLLECTION, LOCAL, SHARED, BACKUP, KEY
-    global PRODUCT, CHECK_VAR, FILL_SKIP
+    MODIS-Aqua keeps the original file names; other sensors get a suffix.
+    nrt=True: NRT collection, gap fill only (see --nrt)."""
+    global SENSOR, PREFIX, COLLECTION, LOCAL, SHARED, BACKUP, KEY, NRT
+    global PRODUCT, CHECK_VAR, FILL_SKIP, LOCAL_DIRS
     global ACTIONS, SUPERSEDED, CHANGED, PENDING
     S = C.SENSORS[sensor]
-    SENSOR, PREFIX, COLLECTION = sensor, S["prefix"], S["collection"]
+    SENSOR, PREFIX, NRT = sensor, S["prefix"], nrt
+    COLLECTION = S["nrt_collection"] if nrt else S["collection"]
+    LOCAL_DIRS = [f"{S['local_root']}/{k}" for k in S["shared"]]
     KEY, PRODUCT, CHECK_VAR = S["archive"], S["product"], S["check_var"]
     FILL_SKIP = S["fill_skip"]
     LOCAL = f"{S['local_root']}/{KEY}"
@@ -228,11 +236,23 @@ def save_pending(p):
 
 
 # ---------------------------------------------------------------- one day
+def have_any(day):
+    """Granule times present in ANY local folder of the sensor (any version)."""
+    return {os.path.basename(f).split(".")[1]
+            for d in LOCAL_DIRS
+            for f in glob.glob(f"{d}/{PREFIX}.{day:%Y%m%d}T*.L2.{PRODUCT}*.nc")}
+
+
 def update_day(day, dry_run, fill=False):
     now = dt.datetime.utcnow().strftime("%Y-%m-%dT%H:%M:%SZ")
     current = cmr_current(day)
     local, vers = local_versions(day)
-    todo = outdated(local, current)
+    if NRT:   # NRT tail: only granules we have in no version at all
+        have = have_any(day)
+        todo = {}
+        local = {t: None for t in have}
+    else:
+        todo = outdated(local, current)
     # granules NASA has that we have no copy of at all (OC: daytime only;
     # SST4: night only - see config.SENSORS fill_skip)
     missing = sorted(t for t, c in current.items()
@@ -322,12 +342,18 @@ def main():
     ap.add_argument("--dry-run", action="store_true", help="only list what would change")
     ap.add_argument("--pgs", action="store_true", help="also update /srv/pgs")
     ap.add_argument("--sensor", default="moda", choices=sorted(C.SENSORS))
+    ap.add_argument("--nrt", action="store_true",
+                    help="search the NRT collection and download only granules "
+                         "we have in no version (implies --fill-missing). Run "
+                         "after the final pass; finals replace these later.")
     ap.add_argument("--fill-missing", action="store_true",
                     help="also download granules we have no copy of "
                          "(OC: day, SST4: night)")
     args = ap.parse_args()
 
-    configure(args.sensor)
+    configure(args.sensor, args.nrt)
+    if args.nrt:
+        args.fill_missing = True
     C.check_mounts()
     os.makedirs(WORK, exist_ok=True)
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s",

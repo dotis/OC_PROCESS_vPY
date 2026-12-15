@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """
-make_daily_l3.py - Stage 2: MODIS-Aqua GOM daily L3 (new scheme).
+make_daily_l3.py - Stage 2: GOM daily L3 ocean color (new scheme),
+MODIS-Aqua (default) or VIIRS-SNPP (--sensor vsnpp; config.OC_DAILY).
+VIIRS: one "main" pass (chlor_a Kd_490 Rrs_671 par), no nflh/ABI.
 
 Per UTC day:
   1. inputs   one L2 OC file per granule (final > OBPG-cut .x > NRT) from
@@ -53,14 +55,28 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import config as C  # noqa: E402
 
 log = logging.getLogger("daily_l3")
+P = None          # sensor profile (config.OC_DAILY[sensor]); set by configure()
+
+
+def configure(sensor):
+    """Select the sensor profile (before worker processes are forked)."""
+    global P
+    P = C.OC_DAILY[sensor]
+
+
+configure("moda")
+
+
+def out_name(ymd):
+    return f"{P['letter']}{ymd}_GOM_OC_1D.nc"
 
 
 # ---------------------------------------------------------------- inputs
 def day_inputs(ymd):
     """One file per granule: standard final > OBPG-cut .x > NRT."""
     best = {}
-    for d in C.L2_DIRS:
-        for f in glob.glob(f"{d}/AQUA_MODIS.{ymd}T*.L2.OC*.nc"):
+    for d in P["l2_dirs"]:
+        for f in glob.glob(f"{d}/{P['prefix']}.{ymd}T*.L2.OC*.nc"):
             b = os.path.basename(f)
             if b.endswith(".part"):
                 continue
@@ -102,7 +118,7 @@ def bin_and_map(flist, work, tag, flaguse, prods):
     with open(f"{work}/{tag}_l2bin.par", "w") as f:
         f.write(f"ifile={flist}\nofile={l3b}\nresolution=1\n"
                 f"l3bprod={','.join(prods)}\nflaguse={flaguse}\n"
-                f"area_weighting={C.AREA_WEIGHTING}\nprodtype=regional\n"
+                f"area_weighting={P['area_weighting']}\nprodtype=regional\n"
                 f"latnorth={C.BOX['north']}\nlatsouth={C.BOX['south']}\n"
                 f"loneast={C.BOX['east']}\nlonwest={C.BOX['west']}\n")
     rc, out = ocssw("l2bin", f"{tag}_l2bin.par", work)
@@ -140,7 +156,7 @@ def write_daily(path, l3ms, stray, abi, ymd, inputs):
     if os.path.exists(tmp):
         os.remove(tmp)
     srcs = {t: Dataset(f) for t, f in l3ms.items() if f is not None}
-    src_of = {p: srcs[t] for t, prods in C.BIN_GROUPS.items() for p in prods
+    src_of = {p: srcs[t] for t, prods in P["bin_groups"].items() for p in prods
               if t in srcs}
     with Dataset(tmp, "w", format="NETCDF4") as out:
         src = srcs["main"]
@@ -155,7 +171,7 @@ def write_daily(path, l3ms, stray, abi, ymd, inputs):
             o.setncatts({k: src[v].getncattr(k) for k in src[v].ncattrs()
                          if k != "_FillValue"})
             o[:] = src[v][:]
-        for p in C.PRODUCTS:
+        for p in P["products"]:
             if p not in src_of:              # pass had no valid data
                 write_empty_band(out, p)
                 continue
@@ -168,12 +184,13 @@ def write_daily(path, l3ms, stray, abi, ymd, inputs):
             s.set_auto_maskandscale(False)
             o.set_auto_maskandscale(False)
             o[:] = s[:]                      # copy packed values unchanged
-        a = out.createVariable("ABI", "f4", ("lat", "lon"), zlib=True,
-                               complevel=4, shuffle=True, fill_value=np.float32(-32767.0))
-        a.long_name = "Algal Bloom Index"
-        a.units = "W m^-2 um^-1 sr^-1"
-        a.comment = "ABI = nflh / (1 + (Rrs_547 - 0.0015) * 80) (Hu and Feng 2016)"
-        a[:] = np.where(np.isfinite(abi), abi, -32767.0).astype("f4")
+        if P["abi"]:
+            a = out.createVariable("ABI", "f4", ("lat", "lon"), zlib=True,
+                                   complevel=4, shuffle=True, fill_value=np.float32(-32767.0))
+            a.long_name = "Algal Bloom Index"
+            a.units = "W m^-2 um^-1 sr^-1"
+            a.comment = "ABI = nflh / (1 + (Rrs_547 - 0.0015) * 80) (Hu and Feng 2016)"
+            a[:] = np.where(np.isfinite(abi), abi, -32767.0).astype("f4")
         m = out.createVariable("STRAYLIGHT_MASK", "i1", ("lat", "lon"), zlib=True,
                                complevel=4, shuffle=True, fill_value=np.int8(-1))
         m.long_name = "Straylight contamination mask (IMaRS, non-standard)"
@@ -181,7 +198,9 @@ def write_daily(path, l3ms, stray, abi, ymd, inputs):
         m.flag_meanings = "clean mixed straylight_only"
         m.valid_range = np.array([0, 2], "i1")
         m.comment = C.STRAY_DESCRIPTION
-        m.method = C.STRAY_METHOD
+        m.method = C.STRAY_METHOD.replace(
+            "Both use area_weighting=3,",
+            f"Both use area_weighting={P['area_weighting']},")
         m.recommended_use = C.STRAY_USE
         m.source_flag = ("OBPG L2 l2_flags bit STRAYLIGHT (probable stray-light "
                          "contamination, typically pixels adjacent to clouds "
@@ -191,15 +210,15 @@ def write_daily(path, l3ms, stray, abi, ymd, inputs):
             d.close()
         day = dt.datetime.strptime(ymd, "%Y%m%d")
         out.setncatts(dict(
-            title=f"MODIS-Aqua daily L3 ocean color, {C.REGION}",
+            title=f"{P['name']} daily L3 ocean color, {C.REGION}",
             pipeline_version=C.PIPELINE_VERSION,
             date=day.strftime("%Y-%m-%d"),
             time_coverage_start=day.strftime("%Y-%m-%dT00:00:00Z"),
             time_coverage_end=day.strftime("%Y-%m-%dT23:59:59Z"),
             l2bin_flaguse=C.FLAGUSE,
-            l2bin_area_weighting=np.int32(C.AREA_WEIGHTING),
+            l2bin_area_weighting=np.int32(P["area_weighting"]),
             l2bin_pass_groups="; ".join(f"{t}: {','.join(v)}"
-                                        for t, v in C.BIN_GROUPS.items()),
+                                        for t, v in P["bin_groups"].items()),
             straylight_mask_note=("STRAYLIGHT_MASK is not a standard NASA/OBPG "
                                   "product. Product bands are NOT straylight-"
                                   "masked; see the STRAYLIGHT_MASK variable "
@@ -214,14 +233,14 @@ def write_daily(path, l3ms, stray, abi, ymd, inputs):
         empty = [t for t, f in l3ms.items() if f is None]
         if empty:
             out.empty_bin_passes = ", ".join(
-                f"{t} ({','.join(C.BIN_GROUPS[t])})" for t in empty)
+                f"{t} ({','.join(P['bin_groups'][t])})" for t in empty)
             out.empty_bin_passes_note = (
                 "l2bin found no valid pixels for these products on this day "
                 "(e.g. a single edge-of-swath granule); their bands, and ABI, "
                 "are all _FillValue.")
     # read-back check
     with Dataset(tmp) as ds:
-        for p in C.PRODUCTS + ["ABI", "STRAYLIGHT_MASK"]:
+        for p in P["products"] + (["ABI"] if P["abi"] else []) + ["STRAYLIGHT_MASK"]:
             ds[p][0, 0]
     os.replace(tmp, path)
 
@@ -264,8 +283,8 @@ def publish(src, name):
     try:
         if not C.pgs_ok():
             return False
-        os.makedirs(C.DAILY_DIR, exist_ok=True)
-        copy_atomic(src, f"{C.DAILY_DIR}/{name}")
+        os.makedirs(P["pgs"], exist_ok=True)
+        copy_atomic(src, f"{P['pgs']}/{name}")
         return True
     except OSError as e:
         log.warning("publish to pgs failed for %s: %s", name, e)
@@ -274,7 +293,7 @@ def publish(src, name):
 
 # ---------------------------------------------------------------- one day
 def state_path(ymd):
-    return f"{C.STATE_DIR}/A{ymd}.json"
+    return f"{P['state']}/{P['letter']}{ymd}.json"
 
 
 def needs_build(ymd, inputs, bad, force=False):
@@ -291,8 +310,8 @@ def needs_build(ymd, inputs, bad, force=False):
     if st.get("inputs") != names or st.get("bad_inputs", []) != bad:
         return True, "inputs-changed"
     if st.get("status") == "ok" and not (
-            os.path.exists(f"{C.MASTER_DAILY_DIR}/A{ymd}_GOM_OC_1D.nc") and
-            os.path.exists(f"{C.FAST_DAILY_DIR}/A{ymd}_GOM_OC_1D.nc")):
+            os.path.exists(f"{P['master']}/{out_name(ymd)}") and
+            os.path.exists(f"{P['fast']}/{out_name(ymd)}")):
         return True, "output-missing"
     if st.get("status") == "failed":
         return True, "retry-failed"
@@ -305,7 +324,7 @@ def build_day(ymd, force=False):
     need, why = needs_build(ymd, inputs, bad, force)
     if not need:
         return dict(date=ymd, status="skip", reason=why)
-    work = f"{C.SCRATCH_ROOT}/A{ymd}_{os.getpid()}"
+    work = f"{C.SCRATCH_ROOT}/{P['letter']}{ymd}_{os.getpid()}"
     C.safe_rmtree(work)
     os.makedirs(work)
     st = dict(date=ymd, reason=why, inputs=[os.path.basename(f) for f in inputs],
@@ -315,12 +334,13 @@ def build_day(ymd, force=False):
         with open(flist, "w") as f:
             f.write("\n".join(inputs) + "\n")
         l3ms = {"main": bin_and_map(flist, work, "main", C.FLAGUSE,
-                                    C.BIN_GROUPS["main"])}
-        try:
-            l3ms["flh"] = bin_and_map(flist, work, "flh", C.FLAGUSE,
-                                      C.BIN_GROUPS["flh"])
-        except EmptyDay:
-            l3ms["flh"] = None
+                                    P["bin_groups"]["main"])}
+        if "flh" in P["bin_groups"]:
+            try:
+                l3ms["flh"] = bin_and_map(flist, work, "flh", C.FLAGUSE,
+                                          P["bin_groups"]["flh"])
+            except EmptyDay:
+                l3ms["flh"] = None
         try:
             strayl3m = bin_and_map(flist, work, "stray", C.FLAGUSE + ",STRAYLIGHT",
                                    [C.STRAY_PRODUCT])
@@ -328,7 +348,9 @@ def build_day(ymd, force=False):
             strayl3m = None                  # every valid cell had straylight
         with Dataset(l3ms["main"]) as ds:
             chl = read_var(ds, "chlor_a")
-        if l3ms["flh"] is None:              # e.g. 2020-09-02: 1 edge granule
+        if not P["abi"]:
+            nflh = g = np.full_like(chl, np.nan)
+        elif l3ms["flh"] is None:            # e.g. 2020-09-02: 1 edge granule
             log.warning("%s: flh pass empty; nflh/ABI written as fill", ymd)
             nflh = g = np.full_like(chl, np.nan)
         else:
@@ -351,10 +373,10 @@ def build_day(ymd, force=False):
             abi = nflh / (1.0 + (g - 0.0015) * 80.0)
         abi[(abi <= -0.5) | (abi >= 100.0)] = np.nan
 
-        name = f"A{ymd}_GOM_OC_1D.nc"
-        fast = f"{C.FAST_DAILY_DIR}/{name}"
+        name = out_name(ymd)
+        fast = f"{P['fast']}/{name}"
         write_daily(fast, l3ms, stray, abi, ymd, inputs)
-        copy_atomic(fast, f"{C.MASTER_DAILY_DIR}/{name}")
+        copy_atomic(fast, f"{P['master']}/{name}")
         st["published"] = publish(fast, name)
         st.update(status="ok", n_valid_chl=int(valid.sum()),
                   n_stray_mixed=int((stray == C.STRAY_MIXED).sum()),
@@ -364,7 +386,7 @@ def build_day(ymd, force=False):
         st.update(status="empty", note=str(e))
     except Exception as e:  # noqa: BLE001 - recorded, retried next run
         st.update(status="failed", error=str(e)[-2000:])
-        keep = f"{C.SCRATCH_ROOT}/failed_A{ymd}"
+        keep = f"{C.SCRATCH_ROOT}/failed_{P['letter']}{ymd}"
         C.safe_rmtree(keep)
         shutil.move(work, keep)              # keep logs for inspection
     finally:
@@ -388,19 +410,22 @@ def main(argv=None):
     ap.add_argument("--workers", type=int, default=1)
     ap.add_argument("--newest-first", action="store_true")
     ap.add_argument("--force", action="store_true", help="rebuild even if unchanged")
+    ap.add_argument("--sensor", default="moda", choices=sorted(C.OC_DAILY))
     args = ap.parse_args(argv)
 
+    configure(args.sensor)
     C.check_mounts()
-    for d in (C.MASTER_DAILY_DIR, C.FAST_DAILY_DIR, C.STATE_DIR, C.SCRATCH_ROOT,
+    for d in (P["master"], P["fast"], P["state"], C.SCRATCH_ROOT,
               C.LOG_DIR, C.LOCK_DIR):
         os.makedirs(d, exist_ok=True)
     logging.basicConfig(
         level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s",
         handlers=[logging.StreamHandler(),
                   logging.FileHandler(f"{C.LOG_DIR}/daily_l3_"
-                                      f"{dt.date.today():%Y%m%d}.log")])
+                                      + ("" if args.sensor == "moda" else f"{args.sensor}_")
+                                      + f"{dt.date.today():%Y%m%d}.log")])
 
-    lock = open(f"{C.LOCK_DIR}/daily_l3.lock", "w")
+    lock = open(f"{C.LOCK_DIR}/{P['lock']}", "w")
     try:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
     except BlockingIOError:

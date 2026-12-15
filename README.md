@@ -179,6 +179,23 @@ $OCSSWROOT/bin/l2bin par=...
 - Code: `moda/make_daily_sst4.py`; L2 via `--sensor moda_sst4` in
   `sync_l2_local.py` / `update_l2_reprocessed.py`.
 
+### 3.6b VIIRS-SNPP ocean color dailies — decided 2026-12-15
+- `make_daily_l3.py --sensor vsnpp` (profile `config.OC_DAILY["vsnpp"]`):
+  same flag mask, straylight passes/mask and 1-km grid as MODIS.
+- Bands: chlor_a, Kd_490, Rrs_671, par, STRAYLIGHT_MASK. VIIRS has no nflh,
+  so no flh pass and no ABI (user, 2026-12-13).
+- `area_weighting=2` (user, 2026-12-15): aw=3 took 854 s vs 25 s per pass
+  at VIIRS's 750-m pixels; aw=2 differs by median 0.12% (chlor_a), 0% (Kd_490,
+  par), 2e-6 sr⁻¹ (Rrs_671), same coverage. MODIS OC keeps aw=3.
+- Files `V<yyyymmdd>_GOM_OC_1D.nc` in the `*_snpp_v2` folders the earlier
+  Python attempt used (same names; overwritten as days are rebuilt).
+- L2: NASA finals R2022.0.3 for 2025–2026 (current). 2022–2024 local files
+  are older (2,734 granules to replace when that period is built). The
+  subscription folder ends 2026-08-31; later days come from NASA downloads
+  (`update_l2_reprocessed.py --sensor vsnpp --fill-missing`, then `--nrt`
+  for the days NASA has not finalised yet).
+- Built newest-first from 2026-12 (2025–2026 first, for another project).
+
 ### 3.7 Rebuild rules
 - Each daily file records its input granule list. A day is rebuilt when that
   list changes (NRT → final, late-arriving granules).
@@ -205,7 +222,8 @@ $OCSSWROOT/bin/l2bin par=...
 | `/mnt/bay4/gom/L3_1D_moda_v2/SST4/`, `/mnt/bay3/gom/L3_1D_moda_v2/SST4/` | night SST4 dailies `A<yyyymmdd>_GOM_SST4_1D.nc` (master, SSD copy); state in `/mnt/bay3/gom/state_moda_v2/daily_sst4/` | new |
 | `/srv/pgs/rois2/gom/L3_1D_moda_v2/SST4/` | published copy of the SST4 dailies | new |
 | `seashell:/mnt/sdb/moda_sst4_1d_gom/` | ERDDAP copy of the SST4 dailies (section 6e) | new |
-| `/mnt/bay3/gom/L2_vsnpp_local/{r2022_OC,sub}` | local copy of the VIIRS-SNPP L2 OC files (L2 only, no L3 yet) | new |
+| `/mnt/bay3/gom/L2_vsnpp_local/{r2022_OC,sub}` | local copy of the VIIRS-SNPP L2 OC files (+ NASA finals/NRT downloaded by `update_l2_reprocessed.py`) | new |
+| `/mnt/bay4/gom/L3_1D_snpp_v2/OC/`, `/mnt/bay3/gom/L3_1D_snpp_v2/OC/`, `/srv/pgs/rois2/gom/L3_1D_snpp_v2/OC/` | VIIRS-SNPP dailies (master, SSD copy, published); state in `/mnt/bay3/gom/state_snpp_v2/daily/` | new |
 | `/mnt/bay4/gom/L2_superseded/`, `L2_superseded_vsnpp/` | old L2 versions replaced by `update_l2_reprocessed.py` (backup) | new |
 | `/mnt/bay4/gom/L3_CLIM_moda_v2/OC/` | **local master** of the climatologies (58 files, section 6c) | new |
 | `/mnt/bay3/gom/L3_CLIM_moda_v2/OC/` | SSD working copy of the climatologies (read by `add_anomalies.py`) | new |
