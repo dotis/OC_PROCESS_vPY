@@ -18,7 +18,8 @@ Status (2026-12-15, evening):
   2025-01-01 to 2026-12-14 built, spot-tested vs legacy, live on ERDDAP
   (`moda_sst4_1d_gom`). 2002-2024 still to build.
 - VIIRS-SNPP OC daily (`make_daily_l3.py --sensor vsnpp`, section 3.6b):
-  2025-2026 L2 filled from NASA, daily build + legacy spot test running.
+  2025-01-01 to 2026-11-01 built and spot-tested vs legacy (NASA has no
+  VIIRS-SNPP OC after 2026-11-02).
   2012-2024 (incl. 2,734 reprocessed 2022-2024 granules) still to do.
 - Built newest-first: 2025-2026 SST4 and VIIRS are needed by another
   project.
@@ -212,6 +213,20 @@ $OCSSWROOT/bin/l2bin par=...
   (`update_l2_reprocessed.py --sensor vsnpp --fill-missing`, then `--nrt`
   for the days NASA has not finalised yet).
 - Built newest-first from 2026-12 (2025–2026 first, for another project).
+- 2025-01-01 to 2026-11-01 built 2026-12-15 (657 days). **NASA has no
+  VIIRS-SNPP L2 OC after 2026-11-02** (final and NRT collections, checked
+  2026-12-15), so there are no dailies after that. 13 earlier days have no
+  Gulf granules at NASA either (e.g. 2026-04-28/29, 2026-07-10 to 07-16).
+- Spot test 2026-12-15 (`pilot/compare_legacy.py --sensor vsnpp`, 30 random
+  dates 2025-01 to 2026-08; output `/mnt/bay3/gom/PILOT_moda_v2/
+  legacy_compare_vsnpp/spot_vsnpp_20261215/`), clean pixels: chlor_a median
+  log ratio 0.000, 95% within 10%, r(log) 0.999; Kd_490 0.000, 93%, 0.996;
+  Rrs_671 −3.0% (r 0.993). The Rrs_671 offset is NRT vs final: legacy used
+  NRT on most of these dates, the new files use NASA finals. With the same
+  granule versions on both sides the Rrs_671 difference is −0.2 to −3%
+  (median ≈ −0.9%); every larger offset (−4 to −13%) is on an NRT-vs-final
+  date. Coverage: +27% (all pixels), +1% (clean). Straylight: new 0 = legacy
+  0 for 99.9%, new 2 = legacy 1 for 99.3%, new 1 splits 45/55.
 
 ### 3.7 Rebuild rules
 - Each daily file records its input granule list. A day is rebuilt when that
