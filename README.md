@@ -447,7 +447,7 @@ Adding a dataset:
    `datasets/<datasetID>/dataset.xml` + `README.md` (the user commits there;
    this machine's GitHub key is a deploy key for this repo only). CI rebuilds
    `datasets.xml` on main; seashell's root cron pulls main every 30 min.
-3. **Restart the container**: `sudo docker restart erddap` on seashell.
+3. **Restart the container**: `sudo docker restart erddap` on seashell (fixes: `erddap/ERDDAP_restart_fix.md`).
    docker-compose mounts `datasets.xml` as a single file, so after a git pull
    the container still reads the old copy (2026-12-15: host had the SST4
    entry, container did not). Lasting fix (not applied yet): mount the
