@@ -1,4 +1,4 @@
-# DB_vpy — satellite L3 pipeline, Gulf of Mexico (MODIS-Aqua, VIIRS-SNPP)
+# DB_vpy — Multisensor Ocean Color and SST pipeline, Gulf of Mexico
 
 Python + OCSSW replacement for the IMaRS dashboard ocean color processing.
 Scope: Gulf of Mexico (GOM). MODIS-Aqua ocean color (the reference design),
