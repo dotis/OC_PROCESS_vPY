@@ -11,6 +11,7 @@ continues on the existing local copy.
 
 Usage:  /usr/bin/python3 moda/sync_l2_local.py                  # MODIS-Aqua
         /usr/bin/python3 moda/sync_l2_local.py --sensor vsnpp   # VIIRS-SNPP (OC only)
+        /usr/bin/python3 moda/sync_l2_local.py --sensor moda_sst4  # *.L2.SST4* only
 """
 import datetime as dt
 import os
@@ -36,14 +37,17 @@ def main():
         dst = f"{S['local_root']}/{key}"
         os.makedirs(dst, exist_ok=True)
         cmd = ["ionice", "-c3", "nice", "-n", "15", "rsync", "-rt", "--stats",
-               "--exclude", "*.part", "--exclude", "*.1",
-               "--exclude", "SSTN/", "--exclude", "*.SST*"]       # OC only
+               "--exclude", "*.part", "--exclude", "*.1"]
         # granules retired by update_l2_reprocessed.py must not come back
         sup = os.path.join(C.CODE_DIR, "work", "l2_update",
                            "superseded.txt" if args.sensor == "moda"
                            else f"superseded_{args.sensor}.txt")
-        if key == "r2022_OC" and os.path.exists(sup):
+        if key == S["archive"] and os.path.exists(sup):
             cmd += ["--exclude-from", sup]
+        if S["product"] == "OC":
+            cmd += ["--exclude", "SSTN/", "--exclude", "*.SST*"]
+        else:                               # only this product's L2 files
+            cmd += ["--include", f"*.L2.{S['product']}.*nc", "--exclude", "*"]
         cmd += [f"{src}/", f"{dst}/"]
         try:
             p = subprocess.run(cmd, capture_output=True, text=True, timeout=6 * 3600)

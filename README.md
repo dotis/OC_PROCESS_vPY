@@ -161,7 +161,25 @@ $OCSSWROOT/bin/l2bin par=...
   even so a daily file grows from ~5 MB to ~27 MB (the clim layers are
   dense full-grid fields).
 
-### 3.6 Rebuild rules
+### 3.6 SST4 (night 4-µm SST) — decided 2026-12-15
+- Night granules only (`l2bin night=1`; daytime files skipped), quality
+  `qual_sst4` 0–1 (best + good; the legacy SNAP mosaic also used
+  `qual_sst4 < 2`), `flaguse=LAND`, same 1-km grid as OC.
+- `area_weighting=2` (approximate footprint), not 3 as for OC: tested on
+  2026-12-14, same coverage as 3, median |diff| 0.005 °C (99th pct 0.14 °C),
+  ~13 s per day instead of ~10 min. Mode 0 leaves ~25% of cells empty.
+- Day = UTC date of the granules (Gulf night passes ~07–11 UTC, i.e. the
+  local night ending on that date), as in the legacy files.
+- NASA SST4 is still R2019.0 (no reprocessing to chase); collection
+  `MODISA_L2_SST4` is on OB_DAAC (C1615905764-OB_DAAC), not OB_CLOUD.
+- Files outside the box are skipped: the shared SST4 folder holds ~300
+  dateline-crossing Pacific granules (2025–2026) from a 2026-11 download.
+- Built newest-first (2025–2026 first: needed by another project), then
+  back to 2002. Clim/anom layers follow once 2003–2022 is built.
+- Code: `moda/make_daily_sst4.py`; L2 via `--sensor moda_sst4` in
+  `sync_l2_local.py` / `update_l2_reprocessed.py`.
+
+### 3.7 Rebuild rules
 - Each daily file records its input granule list. A day is rebuilt when that
   list changes (NRT → final, late-arriving granules).
 - A composite window is rebuilt when any of its days changes.
@@ -183,6 +201,9 @@ $OCSSWROOT/bin/l2bin par=...
 | `/mnt/bay4/pgs_backup/` | planned backup mirror of `/srv/pgs/rois2/gom` (incl. legacy) | planned |
 | `/srv/pgs/rois2/gom/L2_MODA_r2022/OC/` | L2 inputs (shared, read-only for new code) | shared |
 | `/srv/pgs/rois2/gom/L3_1D_moda_v2/OC/` | published copy of the new daily L3 (`moda/publish_pgs.py` catches up after outages; old-py files of the same name are overwritten as days are rebuilt) | new |
+| `/mnt/bay3/gom/L2_moda_sst4_local/{r2022_SST4,sub}` | local mirror of the MODIS-Aqua SST4 L2 (only `*.L2.SST4*`) | new |
+| `/mnt/bay4/gom/L3_1D_moda_v2/SST4/`, `/mnt/bay3/gom/L3_1D_moda_v2/SST4/` | night SST4 dailies `A<yyyymmdd>_GOM_SST4_1D.nc` (master, SSD copy); state in `/mnt/bay3/gom/state_moda_v2/daily_sst4/` | new |
+| `/srv/pgs/rois2/gom/L3_1D_moda_v2/SST4/` | published copy of the SST4 dailies | new |
 | `/mnt/bay3/gom/L2_vsnpp_local/{r2022_OC,sub}` | local copy of the VIIRS-SNPP L2 OC files (L2 only, no L3 yet) | new |
 | `/mnt/bay4/gom/L2_superseded/`, `L2_superseded_vsnpp/` | old L2 versions replaced by `update_l2_reprocessed.py` (backup) | new |
 | `/mnt/bay4/gom/L3_CLIM_moda_v2/OC/` | **local master** of the climatologies (58 files, section 6c) | new |

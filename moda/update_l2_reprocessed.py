@@ -19,8 +19,8 @@ For each day in the range:
      a final whose processing_version equals the local one is discarded
      (no change; recorded as "same-version").
   3. The current granule is downloaded to the local mirror as
-     <PREFIX>.<time>.L2.OC.nc (.part, then validated: HDF5 signature,
-     opens, has chlor_a, processing_version recorded).
+     <PREFIX>.<time>.L2.<product>.nc (.part, then validated: HDF5
+     signature, opens, has chlor_a / sst4, processing_version recorded).
   4. The superseded local file(s) are MOVED to /mnt/bay4/gom/L2_superseded/
      (a backup; nothing is deleted locally), then the new file is put in
      place.
@@ -29,8 +29,9 @@ For each day in the range:
      bay4 exists with the same size. If /srv/pgs is down, those steps are
      queued in the state file and done on the next --pgs run.
 
-With --fill-missing, daytime granules NASA has that we have no copy of are
-downloaded too (gap fill; recorded as "filled").
+With --fill-missing, granules NASA has that we have no copy of are
+downloaded too (gap fill; recorded as "filled"): daytime for OC, night for
+SST4.
 
 Every action is appended to work/l2_update/actions.csv. The superseded
 names are listed in work/l2_update/superseded.txt, which sync_l2_local.py
@@ -44,6 +45,7 @@ Usage:
   /usr/bin/python3 moda/update_l2_reprocessed.py --dates 2023-08-13           # local only
   /usr/bin/python3 moda/update_l2_reprocessed.py --start ... --end ... --pgs --workers 4
   /usr/bin/python3 moda/update_l2_reprocessed.py --sensor vsnpp ...           # VIIRS-SNPP
+  /usr/bin/python3 moda/update_l2_reprocessed.py --sensor moda_sst4 ...       # MODIS-Aqua SST4
 """
 import argparse
 import concurrent.futures as cf
@@ -65,17 +67,19 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import config as C  # noqa: E402
 
 CMR = "https://cmr.earthdata.nasa.gov/search/granules.umm_json"
-KEY = "r2022_OC"
 WORK = os.path.join(C.CODE_DIR, "work", "l2_update")
 
 
 def configure(sensor):
     """Set the per-sensor globals (before worker processes are forked).
     MODIS-Aqua keeps the original file names; other sensors get a suffix."""
-    global SENSOR, PREFIX, COLLECTION, LOCAL, SHARED, BACKUP
+    global SENSOR, PREFIX, COLLECTION, LOCAL, SHARED, BACKUP, KEY
+    global PRODUCT, CHECK_VAR, FILL_SKIP
     global ACTIONS, SUPERSEDED, CHANGED, PENDING
     S = C.SENSORS[sensor]
     SENSOR, PREFIX, COLLECTION = sensor, S["prefix"], S["collection"]
+    KEY, PRODUCT, CHECK_VAR = S["archive"], S["product"], S["check_var"]
+    FILL_SKIP = S["fill_skip"]
     LOCAL = f"{S['local_root']}/{KEY}"
     SHARED = S["shared"][KEY]
     BACKUP = (f"{C.MASTER_ROOT}/L2_superseded/{KEY}" if sensor == "moda"
@@ -123,7 +127,7 @@ def cmr_current(day):
         if not prod or not url:
             continue
         name = os.path.basename(url)
-        if not name.startswith(PREFIX + ".") or ".L2.OC." not in name:
+        if not name.startswith(PREFIX + ".") or f".L2.{PRODUCT}." not in name:
             continue
         t = name.split(".")[1]
         p = dt.datetime.fromisoformat(prod.replace("Z", "+00:00"))
@@ -138,7 +142,7 @@ def local_versions(day):
     """{granule time: [(path, date_created datetime or None, kind)]}"""
     res = {}
     vers = {}
-    for f in glob.glob(f"{LOCAL}/{PREFIX}.{day:%Y%m%d}T*.L2.OC*.nc"):
+    for f in glob.glob(f"{LOCAL}/{PREFIX}.{day:%Y%m%d}T*.L2.{PRODUCT}*.nc"):
         b = os.path.basename(f)
         kind = "nrt" if ".NRT." in b else ("x" if ".x." in b else "final")
         try:
@@ -190,7 +194,7 @@ def download(url, dest):
             raise RuntimeError(f"not a netCDF4/HDF5 file: {url}")
     with Dataset(tmp) as d:
         ver = d.getncattr("processing_version")
-        d["geophysical_data"]["chlor_a"][0, 0]
+        d["geophysical_data"][CHECK_VAR][0, 0]
     return tmp, ver
 
 
@@ -229,9 +233,10 @@ def update_day(day, dry_run, fill=False):
     current = cmr_current(day)
     local, vers = local_versions(day)
     todo = outdated(local, current)
-    # granules NASA has (daytime) that we have no copy of at all
+    # granules NASA has that we have no copy of at all (OC: daytime only;
+    # SST4: night only - see config.SENSORS fill_skip)
     missing = sorted(t for t, c in current.items()
-                     if t not in local and c[3] != "Night") if fill else []
+                     if t not in local and c[3] not in FILL_SKIP) if fill else []
     if dry_run or not (todo or missing):
         return dict(day=f"{day:%Y%m%d}", n=len(todo), n_missing=len(missing),
                     rows=[], pgs=[],
@@ -318,7 +323,8 @@ def main():
     ap.add_argument("--pgs", action="store_true", help="also update /srv/pgs")
     ap.add_argument("--sensor", default="moda", choices=sorted(C.SENSORS))
     ap.add_argument("--fill-missing", action="store_true",
-                    help="also download daytime granules we have no copy of")
+                    help="also download granules we have no copy of "
+                         "(OC: day, SST4: night)")
     args = ap.parse_args()
 
     configure(args.sensor)

@@ -31,13 +31,29 @@ L2_DIRS = [f"{LOCAL_L2_ROOT}/{k}" for k in SHARED_L2_DIRS]
 # Per-sensor L2 sources and local mirrors (used by sync_l2_local.py and
 # update_l2_reprocessed.py). VIIRS-SNPP: L2 only for now (no L3 yet; user,
 # 2026-12-13). VIIRS has no nflh, so no ABI.
+# product: L2 file-name token (.L2.<product>.); check_var: variable read to
+# validate a file; archive: key of the archive folder (updated in place by
+# update_l2_reprocessed.py); fill_skip: CMR DayNightFlag values NOT gap-filled.
 SENSORS = {
     "moda": dict(prefix="AQUA_MODIS", collection="C3380708980-OB_CLOUD",  # MODISA_L2_OC
+                 product="OC", check_var="chlor_a", archive="r2022_OC",
+                 fill_skip=("Night",),
                  shared=SHARED_L2_DIRS, local_root=LOCAL_L2_ROOT),
     "vsnpp": dict(prefix="SNPP_VIIRS", collection="C3388381264-OB_CLOUD",  # VIIRSN_L2_OC
+                  product="OC", check_var="chlor_a", archive="r2022_OC",
+                  fill_skip=("Night",),
                   shared={"r2022_OC": f"{PGS_ROOT}/L2_VSNPP_r2022/OC",
                           "sub": f"{PGS_ROOT}/L2_VSNPP_sub"},
                   local_root="/mnt/bay3/gom/L2_vsnpp_local"),
+    # MODIS-Aqua SST4 (4 um, night only; user 2026-12-15). Still R2019.0 at
+    # NASA; collection is on OB_DAAC (not OB_CLOUD). The MATLAB subscription
+    # folder mixes OC and SST4; only *.L2.SST4* files are mirrored.
+    "moda_sst4": dict(prefix="AQUA_MODIS", collection="C1615905764-OB_DAAC",  # MODISA_L2_SST4
+                      product="SST4", check_var="sst4", archive="r2022_SST4",
+                      fill_skip=("Day",),
+                      shared={"r2022_SST4": f"{PGS_ROOT}/L2_MODA_r2022/SST4",
+                              "sub": f"{PGS_ROOT}/L2_MODA_sub"},
+                      local_root="/mnt/bay3/gom/L2_moda_sst4_local"),
 }
 
 # ---------------------------------------------------------------- outputs
@@ -93,6 +109,24 @@ STRAY_USE = (
     "otherwise in the derived product's metadata.")
 
 PIPELINE_VERSION = "moda_v2 2026-12"
+
+# ---------------------------------------------------------------- SST4 daily
+# Night 4-um SST (user 2026-12-15): quality 0-1 (best+good; legacy SNAP
+# mosaic also used qual_sst4 < 2), night granules only, same 1-km grid as OC.
+# A day = the UTC date of the granules (Gulf night passes are ~06-10 UTC, i.e.
+# the local night ending on that date), as in the legacy files.
+SST4_L2_DIRS = [f"{SENSORS['moda_sst4']['local_root']}/{k}"
+                for k in SENSORS["moda_sst4"]["shared"]]
+SST4_FLAGUSE = "LAND"                    # + qual_sst4 <= SST4_QUAL_MAX, night=1
+SST4_QUAL_MAX = 1
+# area_weighting=2 (approximate pixel footprint): tested 2026-12-14 vs 3
+# (exact): same coverage, median |diff| 0.005 C, 99th pct 0.14 C, but ~13 s
+# per day instead of ~600 s. 0 (pixel centre) leaves ~25% of cells empty.
+SST4_AREA_WEIGHTING = 2
+SST4_MASTER_DIR = f"{MASTER_ROOT}/L3_1D_moda_v2/SST4"
+SST4_FAST_DIR = f"{FAST_ROOT}/L3_1D_moda_v2/SST4"
+SST4_PGS_DIR = f"{PGS_ROOT}/L3_1D_moda_v2/SST4"
+SST4_STATE_DIR = f"{FAST_ROOT}/state_moda_v2/daily_sst4"
 
 # ---------------------------------------------------------------- climatology
 # Decided 2026-12-07/11/15 (README 3.5, 6b). Two sets: 8-day (fixed DOY bins
