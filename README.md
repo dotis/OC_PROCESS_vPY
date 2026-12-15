@@ -1,9 +1,10 @@
-# DB_vpy — Multisensor Ocean Color and SST pipeline, Gulf of Mexico
+# DB_vpy — IMaRS Multisensor Ocean Color pipeline
 
 Python + OCSSW replacement for the IMaRS dashboard ocean color and SST processing.
-Scope: Gulf of Mexico (GOM). MODIS-Aqua ocean color (the reference design),
-MODIS-Aqua night SST4 and VIIRS-SNPP ocean color dailies; other sensors
-(PACE, OLCI) come later.
+Scope: MODIS-Aqua ocean color (the reference design), MODIS-Aqua night SST4
+and VIIRS-SNPP ocean color dailies; other sensors (PACE, OLCI) come later.
+Region: Gulf of Mexico (GOM) first; further regions are added once the GOM
+products are done.
 
 Status (2026-12-15, evening):
 - MODIS-Aqua OC daily L3 (`moda/make_daily_l3.py`): full record 2002-07-04 to
