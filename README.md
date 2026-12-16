@@ -6,7 +6,7 @@ and VIIRS-SNPP ocean color dailies; other sensors (PACE, OLCI) come later.
 Region: Gulf of Mexico (GOM) first; further regions are added once the GOM
 products are done.
 
-Status (2026-12-16):
+Status (2026-12-16, evening):
 - MODIS-Aqua OC daily L3 (`moda/make_daily_l3.py`): full record 2002-07-04 to
   2026-12-12 finished (8,893 files; 35 days have no data). All L2 on NASA's
   current processing (R2022.0.3 of mid-2021+ applied 2026-12-11); 3,201
@@ -21,7 +21,12 @@ Status (2026-12-16):
 - VIIRS-SNPP OC daily (`make_daily_l3.py --sensor vsnpp`, section 3.6b):
   2025-01-01 to 2026-11-01 built and spot-tested vs legacy (NASA has no
   VIIRS-SNPP OC after 2026-11-02).
-  2012-2024 (incl. 2,734 reprocessed 2022-2024 granules) still to do.
+  2012-2024: L2 updated 2026-12-16 (2,737 outdated granules replaced,
+  1,691 missing downloaded); dailies building. Then climatology (base
+  2012-2022 proposed) + clim/anom layers, then ERDDAP (user: wait for clims).
+- VIIRS-SNPP night SST daily (`make_daily_sst4.py --sensor vsnpp_sstn`,
+  section 3.6c): 2025-01-01 to 2026-11-02 built (654 days) and spot-tested
+  vs legacy; ERDDAP `vsnpp_sstn_1d_gom` prepared. 2012-2024 still to build.
 - Built newest-first: 2025-2026 SST4 and VIIRS are needed by another
   project.
 - Not yet written: download stage for new days, composites, time series,
@@ -229,6 +234,29 @@ $OCSSWROOT/bin/l2bin par=...
   date. Coverage: +27% (all pixels), +1% (clean). Straylight: new 0 = legacy
   0 for 99.9%, new 2 = legacy 1 for 99.3%, new 1 splits 45/55.
 
+### 3.6c VIIRS-SNPP night SST (SSTN) — decided 2026-12-16
+User: set up like MODIS SST4, night only, no nflh/ABI.
+- Input: NASA L2 SST (11 um; `VIIRSN_L2_SST`, C1658475743-OB_DAAC; NRT
+  C1658475742-OB_DAAC; processing version 2016.2), the same product the
+  legacy SSTN files used (SNAP mosaic, `qual_sst < 2`). Sensor key
+  `vsnpp_sstn` in `config.SENSORS`; profile in `config.SST_DAILY`.
+- Same method as SST4 (`make_daily_sst4.py --sensor vsnpp_sstn`): l2bin
+  night=1, `qual_prod=qual_sst`, qual_max=1, flaguse=LAND, area_weighting=2;
+  l3mapgen interp=area; same 1-km grid. ~35 s per day.
+- Output `V<yyyymmdd>_GOM_SSTN_1D.nc`, variable `sst` (NASA name; legacy
+  called it `sstn`). Day = UTC date of the night granules (~06-10 UTC).
+- L2 mirror on bay4 (`/mnt/bay4/gom/L2_vsnpp_sstn_local/{r2022_SSTN,sub}`,
+  166 GB): bay3 SSD was 78% full and SST binning is light.
+- NASA VIIRS-SNPP SST also ends 2026-11-02 (as OC).
+- Spot test 2026-12-16 (`pilot/compare_legacy_sst4.py --sensor vsnpp_sstn`,
+  30 random dates 2025-2026; output `/mnt/bay3/gom/PILOT_moda_v2/
+  legacy_compare_vsnpp_sstn/spot_vsnpp_sstn_20261216/`): vs legacy median
+  diff 0.000 C (range −0.025 to +0.020), RMSD 0.145, r 0.996, 99.1% within
+  0.5 C, coverage +36%; vs NASA L3m NSST 4 km median −0.005 C. Legacy uses
+  0 as no-data (excluded).
+- On 2026-06-10, VIIRS SST was +0.3 C vs MODIS SST4 for the same night
+  (not investigated).
+
 ### 3.7 Rebuild rules
 - Each daily file records its input granule list. A day is rebuilt when that
   list changes (NRT → final, late-arriving granules).
@@ -258,6 +286,8 @@ $OCSSWROOT/bin/l2bin par=...
 | `seashell:/mnt/sdb/moda_oc_1d_gom/` | ERDDAP copy of the MODIS OC dailies (section 6e) | new |
 | `/mnt/bay3/gom/L2_vsnpp_local/{r2022_OC,sub}` | local copy of the VIIRS-SNPP L2 OC files (+ NASA finals/NRT downloaded by `update_l2_reprocessed.py`) | new |
 | `/mnt/bay4/gom/L3_1D_snpp_v2/OC/`, `/mnt/bay3/gom/L3_1D_snpp_v2/OC/`, `/srv/pgs/rois2/gom/L3_1D_snpp_v2/OC/` | VIIRS-SNPP dailies (master, SSD copy, published); state in `/mnt/bay3/gom/state_snpp_v2/daily/` | new |
+| `/mnt/bay4/gom/L2_vsnpp_sstn_local/{r2022_SSTN,sub}` | local copy of the VIIRS-SNPP L2 SST files (on bay4, HDD) | new |
+| `/mnt/bay4/gom/L3_1D_snpp_v2/SSTN/`, `/mnt/bay3/gom/L3_1D_snpp_v2/SSTN/`, `/srv/pgs/rois2/gom/L3_1D_snpp_v2/SSTN/` | VIIRS-SNPP night SST dailies; state in `/mnt/bay3/gom/state_snpp_v2/daily_sstn/` | new |
 | `/mnt/bay4/gom/L2_superseded/`, `L2_superseded_vsnpp/` | old L2 versions replaced by `update_l2_reprocessed.py` (backup) | new |
 | `/mnt/bay4/gom/L3_CLIM_moda_v2/OC/` | **local master** of the climatologies (58 files, section 6c) | new |
 | `/mnt/bay3/gom/L3_CLIM_moda_v2/OC/` | SSD working copy of the climatologies (read by `add_anomalies.py`) | new |
@@ -454,6 +484,7 @@ the user removes them.
 |---|---|---|---|
 | `moda_sst4_1d_gom` | `/mnt/bay4/gom/L3_1D_moda_v2/SST4/` | `/mnt/sdb/moda_sst4_1d_gom/` | live 2026-12-15 (2025-01-01 → 2026-12-14) |
 | `moda_oc_1d_gom` | `/mnt/bay4/gom/L3_1D_moda_v2/OC/` | `/mnt/sdb/moda_oc_1d_gom/` | live 2026-12-16 (2002-07-04 → 2026-12-10; first load after restart ~7 min) |
+| `vsnpp_sstn_1d_gom` | `/mnt/bay4/gom/L3_1D_snpp_v2/SSTN/` | `/mnt/sdc/vsnpp_sstn_1d_gom/` | prepared 2026-12-16 (2025-01-01 → 2026-11-02); waiting on seashell folder + erddap-config |
 
 Disk placement on seashell (user, 2026-12-16; all three 9.1 TB disks had
 >= 7 TB free): spread new datasets so no disk takes all the load.
