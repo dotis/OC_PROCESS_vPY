@@ -29,8 +29,8 @@ Status (2026-12-16, evening):
   vs legacy; live on ERDDAP (`vsnpp_sstn_1d_gom`). 2012-2024 still to build.
 - Built newest-first: 2025-2026 SST4 and VIIRS are needed by another
   project.
-- Not yet written: download stage for new days, composites, time series,
-  nightly driver/email. Nothing here runs in cron yet. The operational
+- Nightly CMR fetch + update (`moda/nightly.py`) in cron since 2026-12-16
+  (06:00 UTC; MODIS OC + SST4). Not yet written: composites, time series. The operational
   system is still the MATLAB flow in `~/DB_files/DB_v24` (see "Ground rules").
 - ERDDAP: new datasets are pushed only once finished (section 6e).
 
@@ -460,7 +460,9 @@ the download stage (6d) takes over, reusing this logic.
    ~25–40% above the 2015–2020 range from late 2023 on (no step at the
    2021 reprocessing boundary; possibly Aqua orbit drift).
    `pilot/continuity_2021.py`.
-3. Nightly driver + status email; cron activation after observed runs.
+3. DONE 2026-12-16: nightly driver `moda/nightly.py` (CMR fetch, no
+   subscriptions) in cron at 06:00 UTC; status email 08:30 UTC reads
+   `work/status/nightly_last.json` and checks ERDDAP. Original plan:
    Include: `update_l2_reprocessed.py` (finals, then `--nrt` tail) for
    moda and moda_sst4; daily builds; `erddap/push_seashell.sh`. Pin
    `/usr/bin/python3`. No VIIRS-SNPP updates: its record ends 2026-11-02
