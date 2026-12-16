@@ -195,6 +195,17 @@ SST_DAILY = {
                        lock="daily_sst_vsnpp.lock"),
 }
 
+# ---------------------------------------------------------------- nightly
+# moda/nightly.py: CMR fetch + update (replaces the OBPG subscription folders).
+# Windows in days back from yesterday. MODIS OC finals lag ~6-7 months
+# (2026-12: newest final 2026-05-31), SST4 finals ~2 weeks, NRT ~1 day.
+NIGHTLY_FINAL_DAYS_OC = 300
+NIGHTLY_FINAL_DAYS_SST4 = 45
+NIGHTLY_NRT_DAYS = 10
+NIGHTLY_WORKERS = 8
+NIGHTLY_STEP_TIMEOUT = 6 * 3600
+NIGHTLY_STATUS = os.path.join(CODE_DIR, "work", "status", "nightly_last.json")
+
 # ---------------------------------------------------------------- climatology
 # Decided 2026-12-07/11/15 (README 3.5, 6b). Two sets: 8-day (fixed DOY bins
 # 1-8, 9-16, ..., 361-366; used for daily AND 8-day composite anomalies) and

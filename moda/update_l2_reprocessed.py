@@ -374,7 +374,7 @@ def main():
         days = []
 
     pending = load_pending()
-    total = nmiss = 0
+    total = nmiss = nfail = 0
     with cf.ProcessPoolExecutor(args.workers) as ex:   # HDF5 is not thread-safe
         futs = {ex.submit(update_day, d, args.dry_run, args.fill_missing): d
                 for d in days}
@@ -384,6 +384,7 @@ def main():
                 r = fu.result()
             except Exception as e:  # noqa: BLE001 - logged, day retried next run
                 log.error("%s failed: %s", d, e)
+                nfail += 1
                 continue
             total += r["n"]
             nmiss += r["n_missing"]
@@ -406,7 +407,9 @@ def main():
         pending = push_pgs(pending)
         save_pending(pending)
         log.info("pgs: %d replacements still queued", len(pending))
-    return 0
+    if nfail:
+        log.error("%d days failed (retried next run)", nfail)
+    return 1 if nfail else 0
 
 
 if __name__ == "__main__":
