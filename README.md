@@ -279,7 +279,7 @@ User: set up like MODIS SST4, night only, no nflh/ABI.
 | `/mnt/bay4/pgs_backup/` | planned backup mirror of `/srv/pgs/rois2/gom` (incl. legacy) | planned |
 | `/srv/pgs/rois2/gom/L2_MODA_r2022/OC/` | L2 inputs (shared, read-only for new code) | shared |
 | `/srv/pgs/rois2/gom/L3_1D_moda_v2/OC/` | published copy of the new daily L3 (`moda/publish_pgs.py` catches up after outages; old-py files of the same name are overwritten as days are rebuilt) | new |
-| `/mnt/bay3/gom/L2_moda_sst4_local/{r2022_SST4,sub}` | local mirror of the MODIS-Aqua SST4 L2 (only `*.L2.SST4*`) | new |
+| `/mnt/bay4/gom/L2_moda_sst4_local/{r2022_SST4,sub}` | local mirror of the MODIS-Aqua SST4 L2 (only `*.L2.SST4*`; on bay4 since 2026-12-16) | new |
 | `/mnt/bay4/gom/L3_1D_moda_v2/SST4/`, `/mnt/bay3/gom/L3_1D_moda_v2/SST4/` | night SST4 dailies `A<yyyymmdd>_GOM_SST4_1D.nc` (master, SSD copy); state in `/mnt/bay3/gom/state_moda_v2/daily_sst4/` | new |
 | `/srv/pgs/rois2/gom/L3_1D_moda_v2/SST4/` | published copy of the SST4 dailies | new |
 | `seashell:/mnt/sdb/moda_sst4_1d_gom/` | ERDDAP copy of the SST4 dailies (section 6e) | new |
@@ -448,6 +448,21 @@ the download stage (6d) takes over, reusing this logic.
 /usr/bin/python3 moda/make_climatology.py --workers 8                  # all 58 files
 /usr/bin/python3 moda/add_anomalies.py --start 2002-07-04 --end 2026-12-12 --workers 12
 ```
+
+**Per sensor** (`--sensor` on both scripts; settings in `config.CLIM_SENSORS`,
+user 2026-12-16):
+
+| sensor | base | bands | files |
+|---|---|---|---|
+| `moda` | 2003-2022 | chlor_a, Kd_490, Rrs_667, nflh, par, ABI | `GOM_MODA_OC_CLIM_*` |
+| `vsnpp` | 2013-2025 (full years only) | chlor_a, Kd_490, Rrs_671, par | `GOM_VSNPP_OC_CLIM_*` |
+| `moda_sst4` | 2003-2022 | sst4 | `GOM_MODA_SST4_CLIM_*` |
+| `vsnpp_sstn` | 2013-2025 | sst | `GOM_VSNPP_SSTN_CLIM_*` |
+
+SST: no straylight mask, arithmetic means, layers stored to 4 significant
+digits (OC 3). The nightly adds SST4 layers once its 46 8-day files exist.
+Adding layers changes the files' variables: push to ERDDAP only after every
+file of a dataset has them, together with the updated dataset XML.
 
 ## 6d. Still to build
 

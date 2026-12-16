@@ -45,8 +45,10 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import config as C  # noqa: E402
 from make_daily_l3 import copy_atomic, publish  # noqa: E402
 import make_daily_l3  # noqa: E402
+import make_daily_sst4  # noqa: E402
 
 log = logging.getLogger("anomalies")
+PUBLISH = publish        # set per sensor in main() (OC or SST daily module)
 FILL = np.float32(-32767.0)
 DROP_SUFFIXES = ("_clim", "_anom", "_anom_log")
 
@@ -121,7 +123,8 @@ def write_layers(src_path, out_path, clim, meta):
             o.units = meta["units"][b]
             o.source = src_note
             o.comment = ("Computed wherever both values exist, including "
-                         "straylight cells; screen with STRAYLIGHT_MASK.")
+                         "straylight cells; screen with STRAYLIGHT_MASK." if C.HAS_STRAY
+                         else "Computed wherever both values exist.")
             o[:] = np.where(np.isfinite(a), a, FILL).astype("f4")
             if b == "chlor_a":
                 with np.errstate(invalid="ignore", divide="ignore"):
@@ -143,11 +146,13 @@ def write_layers(src_path, out_path, clim, meta):
             anomaly_base_period=meta["base"],
             anomaly_climatology_version=meta["version"],
             anomaly_bands=", ".join(f"{b}_clim, {b}_anom" for b in C.CLIM_BANDS)
-                          + ", chlor_a_anom_log",
+                          + (", chlor_a_anom_log" if "chlor_a" in C.CLIM_BANDS else ""),
             anomaly_method=("<b>_anom = <b> - <b>_clim; chlor_a_anom_log = "
                             "log10(chlor_a / chlor_a_clim). The climatology excludes "
                             "straylight level 2; the anomalies are given for all "
-                            "cells, so screen with STRAYLIGHT_MASK."),
+                            "cells, so screen with STRAYLIGHT_MASK." if C.HAS_STRAY else
+                            "<b>_anom = <b> - <b>_clim (8-day climatology of the "
+                            "date; arithmetic mean of per-year means)."),
             anomaly_date_added=now.strftime("%Y-%m-%dT%H:%M:%SZ"),
         ))
     with Dataset(tmp) as ds:                       # read-back check
@@ -167,7 +172,7 @@ def do_bin(idx, days, force, outdir, climdir=None):
     res = []
     for d in days:
         t0 = time.time()
-        name = f"{C.DAILY_LETTER}{d:%Y%m%d}_GOM_OC_1D.nc"
+        name = f"{C.DAILY_LETTER}{d:%Y%m%d}_GOM_{C.DAILY_TAG}_1D.nc"
         src = f"{C.FAST_DAILY_DIR}/{name}"
         r = dict(date=f"{d:%Y%m%d}")
         try:
@@ -181,7 +186,7 @@ def do_bin(idx, days, force, outdir, climdir=None):
             else:
                 write_layers(src, src, clim, meta)
                 copy_atomic(src, f"{C.MASTER_DAILY_DIR}/{name}")
-                r["published"] = publish(src, name)
+                r["published"] = PUBLISH(src, name)
                 r["status"] = "ok"
         except Exception as e:  # noqa: BLE001 - recorded, retried next run
             r.update(status="failed", error=str(e)[-500:])
@@ -206,7 +211,13 @@ def main():
     ap.add_argument("--sensor", default="moda", choices=sorted(C.CLIM_SENSORS))
     args = ap.parse_args()
     C.use_clim_sensor(args.sensor)
-    make_daily_l3.configure(args.sensor)   # publish() -> this sensor's pgs dir
+    global PUBLISH                        # publish() -> this sensor's pgs dir
+    if args.sensor in C.OC_DAILY:
+        make_daily_l3.configure(args.sensor)
+        PUBLISH = make_daily_l3.publish
+    else:
+        make_daily_sst4.configure(args.sensor)
+        PUBLISH = make_daily_sst4.publish
     C.check_mounts()
     os.makedirs(C.LOG_DIR, exist_ok=True)
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s",

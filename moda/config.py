@@ -56,7 +56,7 @@ SENSORS = {
                       fill_skip=("Day",),
                       shared={"r2022_SST4": f"{PGS_ROOT}/L2_MODA_r2022/SST4",
                               "sub": f"{PGS_ROOT}/L2_MODA_sub"},
-                      local_root="/mnt/bay3/gom/L2_moda_sst4_local"),
+                      local_root="/mnt/bay4/gom/L2_moda_sst4_local"),  # HDD since 2026-12-16 (bay3 95%)
     # VIIRS-SNPP night SST (user 2026-12-16: set up like MODIS SST4, night
     # only). NASA L2 SST (11 um; R2019 files, collection version 2016.2),
     # the product the legacy SSTN files used (SNAP mosaic, qual_sst < 2).
@@ -226,6 +226,9 @@ CLIM_PREFIX = "GOM_MODA_OC"
 DAILY_LETTER = "A"
 SENSOR_NAME = "MODIS-Aqua"
 DAILY_LOCK = "daily_l3.lock"
+DAILY_TAG = "OC"
+PRODUCT_DESC = "ocean color"
+HAS_STRAY = True
 
 # Climatology / anomaly settings per sensor (make_climatology.py and
 # add_anomalies.py --sensor). VIIRS-SNPP base 2013-2025 (user 2026-12-16:
@@ -236,7 +239,9 @@ CLIM_SENSORS = {
                  FAST_DAILY_DIR=FAST_DAILY_DIR, MASTER_DAILY_DIR=MASTER_DAILY_DIR,
                  DAILY_DIR=DAILY_DIR, FAST_CLIM_DIR=FAST_CLIM_DIR,
                  MASTER_CLIM_DIR=MASTER_CLIM_DIR, PGS_CLIM_DIR=PGS_CLIM_DIR,
-                 DAILY_LOCK="daily_l3.lock"),
+                 DAILY_LOCK="daily_l3.lock", DAILY_TAG="OC",
+                 PRODUCT_DESC="ocean color", HAS_STRAY=True,
+                 ANOM_SIGNIFICANT_DIGITS=3),
     "vsnpp": dict(CLIM_PREFIX="GOM_VSNPP_OC", CLIM_BASE=(2013, 2025),
                   CLIM_BANDS=["chlor_a", "Kd_490", "Rrs_671", "par"],
                   DAILY_LETTER="V", SENSOR_NAME="VIIRS-SNPP",
@@ -246,7 +251,33 @@ CLIM_SENSORS = {
                   FAST_CLIM_DIR=f"{FAST_ROOT}/L3_CLIM_snpp_v2/OC",
                   MASTER_CLIM_DIR=f"{MASTER_ROOT}/L3_CLIM_snpp_v2/OC",
                   PGS_CLIM_DIR=f"{PGS_ROOT}/L3_CLIM_snpp_v2/OC",
-                  DAILY_LOCK="daily_l3_vsnpp.lock"),
+                  DAILY_LOCK="daily_l3_vsnpp.lock", DAILY_TAG="OC",
+                  PRODUCT_DESC="ocean color", HAS_STRAY=True,
+                 ANOM_SIGNIFICANT_DIGITS=3),
+    # Night SST (user 2026-12-16: clims + anoms for SST too). Base periods as
+    # the same sensor's OC. No straylight mask; arithmetic means. Layers kept to
+    # 4 significant digits (<= 0.0014 C at 28 C; OC uses 3).
+    "moda_sst4": dict(CLIM_PREFIX="GOM_MODA_SST4", CLIM_BASE=CLIM_BASE,
+                      CLIM_BANDS=["sst4"], DAILY_LETTER="A", SENSOR_NAME="MODIS-Aqua",
+                      FAST_DAILY_DIR=SST4_FAST_DIR, MASTER_DAILY_DIR=SST4_MASTER_DIR,
+                      DAILY_DIR=SST4_PGS_DIR,
+                      FAST_CLIM_DIR=f"{FAST_ROOT}/L3_CLIM_moda_v2/SST4",
+                      MASTER_CLIM_DIR=f"{MASTER_ROOT}/L3_CLIM_moda_v2/SST4",
+                      PGS_CLIM_DIR=f"{PGS_ROOT}/L3_CLIM_moda_v2/SST4",
+                      DAILY_LOCK="daily_sst4.lock", DAILY_TAG="SST4",
+                      PRODUCT_DESC="night SST (4 um)", HAS_STRAY=False,
+                 ANOM_SIGNIFICANT_DIGITS=4),
+    "vsnpp_sstn": dict(CLIM_PREFIX="GOM_VSNPP_SSTN", CLIM_BASE=(2013, 2025),
+                       CLIM_BANDS=["sst"], DAILY_LETTER="V", SENSOR_NAME="VIIRS-SNPP",
+                       FAST_DAILY_DIR=f"{FAST_ROOT}/L3_1D_snpp_v2/SSTN",
+                       MASTER_DAILY_DIR=f"{MASTER_ROOT}/L3_1D_snpp_v2/SSTN",
+                       DAILY_DIR=f"{PGS_ROOT}/L3_1D_snpp_v2/SSTN",
+                       FAST_CLIM_DIR=f"{FAST_ROOT}/L3_CLIM_snpp_v2/SSTN",
+                       MASTER_CLIM_DIR=f"{MASTER_ROOT}/L3_CLIM_snpp_v2/SSTN",
+                       PGS_CLIM_DIR=f"{PGS_ROOT}/L3_CLIM_snpp_v2/SSTN",
+                       DAILY_LOCK="daily_sst_vsnpp.lock", DAILY_TAG="SSTN",
+                       PRODUCT_DESC="night SST (11 um)", HAS_STRAY=False,
+                 ANOM_SIGNIFICANT_DIGITS=4),
 }
 
 

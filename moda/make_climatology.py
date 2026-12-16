@@ -75,7 +75,10 @@ def read_day(path):
     with Dataset(path) as ds:
         if "pipeline_version" not in ds.ncattrs():
             raise RuntimeError(f"not a moda_v2 daily file: {path}")
-        stray = ds["STRAYLIGHT_MASK"][:].filled(C.STRAY_NODATA)
+        if C.HAS_STRAY:
+            stray = ds["STRAYLIGHT_MASK"][:].filled(C.STRAY_NODATA)
+        else:                                # SST: no mask, keep all
+            stray = np.zeros(ds[C.CLIM_BANDS[0]].shape, "i1")
         bands = {b: ds[b][:].astype("f8").filled(np.nan) for b in C.CLIM_BANDS}
         grid = (np.asarray(ds["lat"][:]), np.asarray(ds["lon"][:]),
                 {k: ds["lat"].getncattr(k) for k in ds["lat"].ncattrs()},
@@ -99,7 +102,7 @@ def build_bin(kind, idx, outdir, force):
     for year in range(y0, y1 + 1):
         ys = yn = None
         for d in bin_days(kind, idx, year):
-            path = f"{C.FAST_DAILY_DIR}/{C.DAILY_LETTER}{d:%Y%m%d}_GOM_OC_1D.nc"
+            path = f"{C.FAST_DAILY_DIR}/{C.DAILY_LETTER}{d:%Y%m%d}_GOM_{C.DAILY_TAG}_1D.nc"
             if not os.path.exists(path):
                 continue
             stray, bands, g = read_day(path)
@@ -188,7 +191,7 @@ def build_bin(kind, idx, outdir, force):
             span = f"month {idx + 1:02d}"
         now = dt.datetime.now(dt.timezone.utc)
         ds.setncatts(dict(
-            title=f"{C.SENSOR_NAME} {C.REGION} ocean color climatology, "
+            title=f"{C.SENSOR_NAME} {C.REGION} {C.PRODUCT_DESC} climatology, "
                   f"{'8-day' if kind == '8D' else 'monthly'}, {span}",
             climatology_version=C.CLIM_VERSION,
             climatology_type="8-day" if kind == "8D" else "monthly",
@@ -203,10 +206,11 @@ def build_bin(kind, idx, outdir, force):
                     f"Mean set to _FillValue where fewer than {C.CLIM_MIN_YEARS} "
                     "years had data."),
             straylight=("Daily values in STRAYLIGHT_MASK level 2 (straylight only) "
-                        "cells excluded; level 1 (mixed) included."),
+                        "cells excluded; level 1 (mixed) included." if C.HAS_STRAY
+                        else "not applicable (no straylight mask for SST)"),
             eight_day_bins=("fixed day-of-year bins 1-8, 9-16, ..., 361-366 (the "
                             "standard NASA 8-day periods; the last has 5-6 days)"),
-            source=f"daily files {C.FAST_DAILY_DIR}/A<yyyymmdd>_GOM_OC_1D.nc "
+            source=f"daily files {C.FAST_DAILY_DIR}/{C.DAILY_LETTER}<yyyymmdd>_GOM_{C.DAILY_TAG}_1D.nc "
                    f"(pipeline_version {C.PIPELINE_VERSION})",
             pipeline_version=C.PIPELINE_VERSION,
             date_created=now.strftime("%Y-%m-%dT%H:%M:%SZ"),

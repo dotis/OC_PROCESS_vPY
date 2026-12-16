@@ -65,7 +65,7 @@ STREAMS = [
          clim=f"{DATA_ROOT}/gom/L3_CLIM_moda_v2/OC",
          active=True, max_age=4),
     dict(label="gom moda sst4",
-         l2="/mnt/bay3/gom/L2_moda_sst4_local/r2022_SST4",  # nightly.py CMR downloads
+         l2="/mnt/bay4/gom/L2_moda_sst4_local/r2022_SST4",  # nightly.py CMR downloads
          l2pat="AQUA_MODIS.*.L2.SST4*.nc",
          l3=f"{DATA_ROOT}/gom/L3_1D_moda_v2/SST4",
          subsets=[],

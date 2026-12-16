@@ -16,7 +16,8 @@ where they make sense):
   3. dailies     make_daily_l3.py (OC) and make_daily_sst4.py (SST4) over the
                  finals window; a day is rebuilt only when its inputs changed.
   4. clim/anom   add_anomalies.py over the same window (rebuilt days only;
-                 others already carry the layers and are skipped).
+                 others already carry the layers and are skipped). SST4 too,
+                 once its climatology exists.
   5. ERDDAP      erddap/push_seashell.sh (rsync -u: changed files only).
 A summary goes to work/status/nightly_last.json (read by the status email).
 
@@ -66,8 +67,20 @@ def steps(today):
                         "--workers", w, "--newest-first"]),
         ("anomalies", [PY, f"{M}/add_anomalies.py", "--start", oc0, "--end", end,
                        "--workers", w]),
+    ] + ([("anomalies_sst4", [PY, f"{M}/add_anomalies.py", "--sensor", "moda_sst4",
+                              "--start", sst0, "--end", end, "--workers", w])]
+         if sst4_clim_ready() else []) + [
         ("push", [os.path.join(C.CODE_DIR, "erddap", "push_seashell.sh")]),
     ]
+
+
+def sst4_clim_ready():
+    """SST4 anomaly layers only once its 8-day climatology is built."""
+    d = C.CLIM_SENSORS["moda_sst4"]["FAST_CLIM_DIR"]
+    try:
+        return sum(n.endswith(".nc") and "_8D_" in n for n in os.listdir(d)) == 46
+    except OSError:
+        return False
 
 
 def run(name, cmd, logf):
