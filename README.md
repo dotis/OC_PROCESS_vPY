@@ -26,7 +26,7 @@ Status (2026-12-16, evening):
   2012-2022 proposed) + clim/anom layers, then ERDDAP (user: wait for clims).
 - VIIRS-SNPP night SST daily (`make_daily_sst4.py --sensor vsnpp_sstn`,
   section 3.6c): 2025-01-01 to 2026-11-02 built (654 days) and spot-tested
-  vs legacy; ERDDAP `vsnpp_sstn_1d_gom` prepared. 2012-2024 still to build.
+  vs legacy; live on ERDDAP (`vsnpp_sstn_1d_gom`). 2012-2024 still to build.
 - Built newest-first: 2025-2026 SST4 and VIIRS are needed by another
   project.
 - Not yet written: download stage for new days, composites, time series,
@@ -485,7 +485,7 @@ the user removes them.
 |---|---|---|---|
 | `moda_sst4_1d_gom` | `/mnt/bay4/gom/L3_1D_moda_v2/SST4/` | `/mnt/sdb/moda_sst4_1d_gom/` | live 2026-12-15 (2025-01-01 → 2026-12-14) |
 | `moda_oc_1d_gom` | `/mnt/bay4/gom/L3_1D_moda_v2/OC/` | `/mnt/sdb/moda_oc_1d_gom/` | live 2026-12-16 (2002-07-04 → 2026-12-10; first load after restart ~7 min) |
-| `vsnpp_sstn_1d_gom` | `/mnt/bay4/gom/L3_1D_snpp_v2/SSTN/` | `/mnt/sdc/vsnpp_sstn_1d_gom/` | prepared 2026-12-16 (2025-01-01 → 2026-11-02); waiting on seashell folder + erddap-config |
+| `vsnpp_sstn_1d_gom` | `/mnt/bay4/gom/L3_1D_snpp_v2/SSTN/` | `/mnt/sdc/vsnpp_sstn_1d_gom/` | live 2026-12-16 (2025-01-01 → 2026-11-02) |
 
 Disk placement on seashell (user, 2026-12-16; all three 9.1 TB disks had
 >= 7 TB free): spread new datasets so no disk takes all the load.

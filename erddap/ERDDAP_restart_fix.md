@@ -3,7 +3,24 @@
 Written 2026-12-15. Applies to https://github.com/USF-IMARS/erddap-config and the
 ERDDAP docker container on `seashell.marine.usf.edu`.
 
-## The problem
+## Status (2026-12-16): fixed
+
+The container now mounts the config folder (IT, 2026-12-16), so new datasets load
+on ERDDAP's next major LoadDatasets (~15 min) with no restart:
+`vsnpp_sstn_1d_gom` appeared ~2 min after the pull, no restart.
+
+Two follow-ups found the same day:
+- The checkout on seashell must be trusted by root's git, or the cron pull fails
+  silently ("detected dubious ownership"). Done once:
+  `sudo git config --global --add safe.directory /root/docker_volumes/erddap-config`.
+  Check: `sudo git -C /root/docker_volumes/erddap-config log -1 --oneline`
+  should match GitHub main.
+- A CHANGED dataset (e.g. a new colorBarPalette) is not reloaded until its
+  reloadEveryNMinutes (1440) runs out. To apply it at once, set its flag:
+  `sudo docker exec erddap touch /erddapData/flag/<datasetID>`
+  (path = bigParentDirectory/flag in setup.xml; ERDDAP reloads within a minute).
+
+## The problem (before the fix)
 
 `docker-compose.yml` mounts single files into the container:
 
