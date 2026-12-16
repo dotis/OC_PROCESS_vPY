@@ -454,7 +454,7 @@ the user removes them.
 | datasetID | source (local master) | seashell dir | status |
 |---|---|---|---|
 | `moda_sst4_1d_gom` | `/mnt/bay4/gom/L3_1D_moda_v2/SST4/` | `/mnt/sdb/moda_sst4_1d_gom/` | live 2026-12-15 (2025-01-01 → 2026-12-14) |
-| `moda_oc_1d_gom` | `/mnt/bay4/gom/L3_1D_moda_v2/OC/` | `/mnt/sdb/moda_oc_1d_gom/` | XML drafted 2026-12-16 (2002-07-04 → 2026-12-10, ~270 GB) |
+| `moda_oc_1d_gom` | `/mnt/bay4/gom/L3_1D_moda_v2/OC/` | `/mnt/sdb/moda_oc_1d_gom/` | files on seashell 2026-12-16 (8,893, 268 GB, 2002-07-04 → 2026-12-10); XML to erddap-config |
 
 Disk placement on seashell (user, 2026-12-16; all three 9.1 TB disks had
 >= 7 TB free): spread new datasets so no disk takes all the load.
