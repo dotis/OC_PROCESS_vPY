@@ -42,6 +42,7 @@ DATA_ROOT = "/srv/pgs/rois2"
 CODE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 LOGDIR = os.path.join(CODE, "work", "logs")
 NIGHTLY_LOG = os.path.join(LOGDIR, "nightly.log")
+NIGHTLY_STATUS = os.path.join(CODE, "work", "status", "nightly_last.json")   # moda/nightly.py
 
 # date-coded filename patterns, parsed as YYYYMMDD
 DATE_RES = {
@@ -54,7 +55,7 @@ DATE_RES = {
 # stream table: age limits in days; static streams never age-alarm
 STREAMS = [
     dict(label="gom moda oc",
-         l2=f"{DATA_ROOT}/gom/L2_MODA_r2022/OC",
+         l2="/mnt/bay3/gom/L2_moda_local/r2022_OC",       # nightly.py CMR downloads
          l2pat="AQUA_MODIS.*.L2.OC*.nc",
          l3=f"{DATA_ROOT}/gom/L3_1D_moda_v2/OC",
          subsets=[f"{DATA_ROOT}/florida/L3_1D_moda_v2/OC",
@@ -64,7 +65,7 @@ STREAMS = [
          clim=f"{DATA_ROOT}/gom/L3_CLIM_moda_v2/OC",
          active=True, max_age=4),
     dict(label="gom moda sst4",
-         l2=f"{DATA_ROOT}/gom/L2_MODA_r2022/SST4",
+         l2="/mnt/bay3/gom/L2_moda_sst4_local/r2022_SST4",  # nightly.py CMR downloads
          l2pat="AQUA_MODIS.*.L2.SST4*.nc",
          l3=f"{DATA_ROOT}/gom/L3_1D_moda_v2/SST4",
          subsets=[],
@@ -119,7 +120,7 @@ STREAMS = [
 ]
 
 # ERDDAP datasetIDs expected once serving is set up (extend as datasets go live)
-ERDDAP_DATASETS = []
+ERDDAP_DATASETS = ["moda_oc_1d_gom", "moda_sst4_1d_gom", "vsnpp_sstn_1d_gom"]
 
 # Status semantics (user):
 #   green  = healthy
@@ -196,6 +197,30 @@ def check_nightly_log(results):
                                   f"last: {bad[-1][:100]}"))
     else:
         results.append(("OK", "nightly log clean"))
+
+
+def check_nightly_status(results):
+    """moda/nightly.py summary: ran in the last ~30 h and every step rc=0."""
+    if not os.path.exists(NIGHTLY_STATUS):
+        results.append(("INFO", "nightly (CMR fetch): no run recorded yet"))
+        return
+    try:
+        st = json.load(open(NIGHTLY_STATUS))
+        fin = datetime.strptime(st["finished"], "%Y-%m-%dT%H:%M:%SZ")
+    except (OSError, ValueError, KeyError) as exc:
+        results.append(("YELLOW", f"nightly status unreadable: {exc}"))
+        return
+    age_h = (datetime.utcnow() - fin).total_seconds() / 3600
+    bad = [f"{r['step']} rc={r['rc']}" for r in st.get("steps", []) if r["rc"]]
+    newest = f"newest OC {st.get('newest_oc')}, SST4 {st.get('newest_sst4')}"
+    if age_h > 30:
+        results.append(("YELLOW", f"nightly (CMR fetch): last run {age_h:.0f} h ago "
+                                  f"- not running? ({newest})"))
+    elif bad:
+        results.append(("YELLOW", f"nightly (CMR fetch): {', '.join(bad)}; "
+                                  f"log {st.get('log')}"))
+    else:
+        results.append(("OK", f"nightly (CMR fetch) OK {st['finished']}; {newest}"))
 
 
 def check_erddap(base, results):
@@ -292,7 +317,8 @@ def run_checks(args, results):
 
         cd = st.get("clim")
         if cd:
-            subs = glob.glob(os.path.join(cd, "clim_*"))
+            subs = (glob.glob(os.path.join(cd, "clim_*")) or
+                    sorted(glob.glob(os.path.join(cd, "*_CLIM_*.nc"))))
             if subs:
                 results.append(("OK", f"{label}: climatology set "
                                       f"{os.path.basename(subs[-1])}"))
@@ -443,6 +469,7 @@ def main():
     run_checks(args, results)
     check_disk(results)
     check_nightly_log(results)
+    check_nightly_status(results)
     check_erddap(args.erddap, results)
 
     n_fail = sum(1 for l, _ in results if l == "RED")
