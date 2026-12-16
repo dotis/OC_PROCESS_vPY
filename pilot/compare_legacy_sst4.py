@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """
-compare_legacy_sst4.py - Spot test: new night SST4 dailies vs legacy
+compare_legacy_sst4.py - Spot test: new night SST dailies vs legacy (--sensor
+moda_sst4 default, or vsnpp_sstn: VIIRS SSTN vs L3_1D_VSNPP/SSTN and NASA NSST).
+MODIS: new night SST4 dailies vs legacy
 (MATLAB/SNAP) L3_1D_MODA/SST4 dailies, plus NASA's own daily L3m SST4 (4 km)
 as an independent reference.
 
@@ -42,17 +44,44 @@ import matplotlib.pyplot as plt  # noqa: E402
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from compare_legacy import nearest_index  # noqa: E402
 
-NEW_DIR = "/mnt/bay3/gom/L3_1D_moda_v2/SST4"
-LEGACY_DIR = "/srv/pgs/rois2/gom/L3_1D_MODA/SST4"
-OUT_ROOT = "/mnt/bay3/gom/PILOT_moda_v2/legacy_compare_sst4"
+# Per sensor (--sensor): new/legacy folders, file letter + tag, variables, NASA L3m.
+PROFILES = {
+    "moda_sst4": dict(new_dir="/mnt/bay3/gom/L3_1D_moda_v2/SST4",
+                      legacy_dir="/srv/pgs/rois2/gom/L3_1D_MODA/SST4",
+                      out_root="/mnt/bay3/gom/PILOT_moda_v2/legacy_compare_sst4",
+                      letter="A", tag="SST4", var="sst4", legacy_var="sst4",
+                      nasa=[("MODISA_L3m_SST4", "AQUA_MODIS.{ymd}.L3m.DAY.SST4.sst4.4km.nc", "sst4"),
+                            ("MODISA_L3m_SST4_NRT", "AQUA_MODIS.{ymd}.L3m.DAY.SST4.sst4.4km.NRT.nc", "sst4")],
+                      title="MODIS-Aqua night SST4"),
+    "vsnpp_sstn": dict(new_dir="/mnt/bay3/gom/L3_1D_snpp_v2/SSTN",
+                       legacy_dir="/srv/pgs/rois2/gom/L3_1D_VSNPP/SSTN",
+                       out_root="/mnt/bay3/gom/PILOT_moda_v2/legacy_compare_vsnpp_sstn",
+                       letter="V", tag="SSTN", var="sst", legacy_var="sstn",
+                       nasa=[("VIIRSN_L3m_NSST", "SNPP_VIIRS.{ymd}.L3m.DAY.NSST.sst.4km.nc", "sst"),
+                             ("VIIRSN_L3m_NSST_NRT", "SNPP_VIIRS.{ymd}.L3m.DAY.NSST.sst.4km.NRT.nc", "sst")],
+                       title="VIIRS-SNPP night SST (11 um)"),
+}
+P = PROFILES["moda_sst4"]
+NEW_DIR, LEGACY_DIR, OUT_ROOT = P["new_dir"], P["legacy_dir"], P["out_root"]
 NASA_CACHE = f"{OUT_ROOT}/nasa_l3m"
+
+
+def use(sensor):
+    global P, NEW_DIR, LEGACY_DIR, OUT_ROOT, NASA_CACHE
+    P = PROFILES[sensor]
+    NEW_DIR, LEGACY_DIR, OUT_ROOT = P["new_dir"], P["legacy_dir"], P["out_root"]
+    NASA_CACHE = f"{OUT_ROOT}/nasa_l3m"
+
+
+def fname(ymd):
+    return f"{P['letter']}{ymd}_GOM_{P['tag']}_1D.nc"
 CMR = "https://cmr.earthdata.nasa.gov/search/granules.umm_json"
 
 
 # ---------------------------------------------------------------- readers
 def read_new(ymd):
-    with Dataset(f"{NEW_DIR}/A{ymd}_GOM_SST4_1D.nc") as ds:
-        return (np.ma.filled(ds["sst4"][:].astype("f8"), np.nan),
+    with Dataset(f"{NEW_DIR}/{fname(ymd)}") as ds:
+        return (np.ma.filled(ds[P["var"]][:].astype("f8"), np.nan),
                 np.asarray(ds["lat"][:], "f8"), np.asarray(ds["lon"][:], "f8"),
                 ds.getncattr("input_granules").split("\n"))
 
@@ -80,11 +109,11 @@ def legacy_sources(ds):
 
 
 def read_legacy(ymd, lat, lon):
-    path = f"{LEGACY_DIR}/A{ymd}_GOM_SST4_1D.nc"
+    path = f"{LEGACY_DIR}/{fname(ymd)}"
     if not os.path.exists(path):
         return None, []
     with Dataset(path) as ds:
-        a = np.ma.filled(ds["sst4"][:].astype("f8"), np.nan)
+        a = np.ma.filled(ds[P["legacy_var"]][:].astype("f8"), np.nan)
         a[a == 0.0] = np.nan
         llat = np.asarray(ds["lat"][:, 0], "f8")
         llon = np.asarray(ds["lon"][0, :], "f8")
@@ -95,8 +124,8 @@ def read_legacy(ymd, lat, lon):
 def fetch_nasa(ymd):
     """NASA daily L3m SST4 4 km (final collection, else NRT); cached."""
     os.makedirs(NASA_CACHE, exist_ok=True)
-    for sn in ("MODISA_L3m_SST4", "MODISA_L3m_SST4_NRT"):
-        name = f"AQUA_MODIS.{ymd}.L3m.DAY.SST4.sst4.4km" + (".NRT" if "NRT" in sn else "") + ".nc"
+    for sn, pat, _ in P["nasa"]:
+        name = pat.format(ymd=ymd)
         path = f"{NASA_CACHE}/{name}"
         if os.path.exists(path):
             return path
@@ -128,7 +157,7 @@ def read_nasa(path, lat, lon):
         nlon = np.asarray(ds["lon"][:], "f8")
         y = np.where((nlat >= lat.min() - 0.1) & (nlat <= lat.max() + 0.1))[0]
         x = np.where((nlon >= lon.min() - 0.1) & (nlon <= lon.max() + 0.1))[0]
-        a = np.ma.filled(ds["sst4"][y.min():y.max() + 1, x.min():x.max() + 1].astype("f8"), np.nan)
+        a = np.ma.filled(ds[P["nasa"][0][2]][y.min():y.max() + 1, x.min():x.max() + 1].astype("f8"), np.nan)
     return regrid(a, nlat[y.min():y.max() + 1], nlon[x.min():x.max() + 1], lat, lon)
 
 
@@ -162,7 +191,7 @@ def plot_day(ymd, new, leg, lat, lon, row, path):
         im = a.imshow(img, extent=ext, origin="upper" if lat[0] > lat[-1] else "lower",
                       cmap="turbo", vmin=lo, vmax=hi, interpolation="nearest")
         a.set_title(t)
-        plt.colorbar(im, ax=a, label="SST4 (C)")
+        plt.colorbar(im, ax=a, label="SST (C)")
     im = ax[1, 0].imshow(new - leg, extent=ext, origin="upper" if lat[0] > lat[-1] else "lower",
                          cmap="RdBu_r", vmin=-1.5, vmax=1.5, interpolation="nearest")
     ax[1, 0].set_title("new - legacy")
@@ -174,7 +203,7 @@ def plot_day(ymd, new, leg, lat, lon, row, path):
     ax[1, 1].set_xlabel("legacy (C)")
     ax[1, 1].set_ylabel("new (C)")
     ax[1, 1].set_title(f"median diff {row.get('legacy_median_diff')}  r {row.get('legacy_r')}")
-    fig.suptitle(f"MODIS-Aqua night SST4 {ymd}")
+    fig.suptitle(f"{P['title']} {ymd}")
     fig.tight_layout()
     fig.savefig(path, dpi=80)
     plt.close(fig)
@@ -182,20 +211,23 @@ def plot_day(ymd, new, leg, lat, lon, row, path):
 
 # ---------------------------------------------------------------- main
 def available():
-    new = {os.path.basename(f)[1:9] for f in glob.glob(f"{NEW_DIR}/A*_GOM_SST4_1D.nc")}
-    old = {os.path.basename(f)[1:9] for f in glob.glob(f"{LEGACY_DIR}/A*_GOM_SST4_1D.nc")}
+    g = f"{P['letter']}*_GOM_{P['tag']}_1D.nc"
+    new = {os.path.basename(f)[1:9] for f in glob.glob(f"{NEW_DIR}/{g}")}
+    old = {os.path.basename(f)[1:9] for f in glob.glob(f"{LEGACY_DIR}/{g}")}
     return sorted(new & old)
 
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--sensor", default="moda_sst4", choices=sorted(PROFILES))
     ap.add_argument("--dates", nargs="+")
     ap.add_argument("--random", type=int)
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--name")
     ap.add_argument("--no-nasa", action="store_true")
     args = ap.parse_args()
+    use(args.sensor)
 
     if args.dates:
         days = [d.replace("-", "") for d in args.dates]
@@ -228,7 +260,7 @@ def main():
                 row.update({k.replace("nasa_", "legacy_vs_nasa_"): v
                             for k, v in stats(leg, nasa, "nasa").items()
                             if k.endswith(("median_diff", "rmsd"))})
-        plot_day(ymd, new, leg, lat, lon, row, f"{out}/A{ymd}.png")
+        plot_day(ymd, new, leg, lat, lon, row, f"{out}/{P['letter']}{ymd}.png")
         rows.append(row)
         print(ymd, {k: row[k] for k in ("n_new", "legacy_n_ref", "legacy_median_diff",
                                         "legacy_rmsd", "legacy_r", "nasa_median_diff")
