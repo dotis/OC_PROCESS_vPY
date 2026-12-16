@@ -8,6 +8,7 @@
 #
 # Datasets (ERDDAP XML in this folder):
 #   moda_sst4_1d_gom  <- /mnt/bay4/gom/L3_1D_moda_v2/SST4/   (moda_sst4_1d_gom.xml)
+#   moda_oc_1d_gom    <- /mnt/bay4/gom/L3_1D_moda_v2/OC/     (moda_oc_1d_gom.xml)
 #
 # Needs key-based ssh from this host to dotis@seashell.marine.usf.edu.
 # Usage: erddap/push_seashell.sh            (all datasets)
@@ -27,4 +28,5 @@ push() {   # push <local dir> <remote dir>
     return $rc
 }
 push /mnt/bay4/gom/L3_1D_moda_v2/SST4 /mnt/sdb/moda_sst4_1d_gom || rc_all=$?
+push /mnt/bay4/gom/L3_1D_moda_v2/OC   /mnt/sdb/moda_oc_1d_gom   || rc_all=$?
 exit $rc_all

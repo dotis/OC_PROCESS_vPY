@@ -6,14 +6,16 @@ and VIIRS-SNPP ocean color dailies; other sensors (PACE, OLCI) come later.
 Region: Gulf of Mexico (GOM) first; further regions are added once the GOM
 products are done.
 
-Status (2026-12-15, evening):
+Status (2026-12-16):
 - MODIS-Aqua OC daily L3 (`moda/make_daily_l3.py`): full record 2002-07-04 to
-  2026-12-12 built; all L2 on NASA's current processing (R2022.0.3 of
-  mid-2021+ applied 2026-12-11); 3,201 missing edge-of-box granules
-  downloaded 2026-12-14, affected days being rebuilt (done ~2026-12-16
-  07 UTC; then retry 29 days that failed on an NFS hiccup).
-- Climatologies + clim/anom layers (`moda/make_climatology.py`,
-  `moda/add_anomalies.py`): written and tested; run after the rebuild.
+  2026-12-12 finished (8,893 files; 35 days have no data). All L2 on NASA's
+  current processing (R2022.0.3 of mid-2021+ applied 2026-12-11); 3,201
+  missing edge-of-box granules downloaded 2026-12-14 and their 2,955 days
+  rebuilt 2026-12-16 (30 days that failed on NFS I/O errors retried OK).
+- Climatologies (58 files) rebuilt and clim/anom layers added to all 8,893
+  dailies 2026-12-16 (`moda/make_climatology.py`, `moda/add_anomalies.py`).
+  ERDDAP dataset `moda_oc_1d_gom` drafted (`erddap/moda_oc_1d_gom.xml`),
+  waiting on the seashell folder and the erddap-config commit (section 6e).
 - MODIS-Aqua night SST4 daily (`moda/make_daily_sst4.py`, section 3.6):
   2025-01-01 to 2026-12-14 built, spot-tested vs legacy, live on ERDDAP
   (`moda_sst4_1d_gom`). 2002-2024 still to build.
@@ -254,6 +256,7 @@ $OCSSWROOT/bin/l2bin par=...
 | `/mnt/bay4/gom/L3_1D_moda_v2/SST4/`, `/mnt/bay3/gom/L3_1D_moda_v2/SST4/` | night SST4 dailies `A<yyyymmdd>_GOM_SST4_1D.nc` (master, SSD copy); state in `/mnt/bay3/gom/state_moda_v2/daily_sst4/` | new |
 | `/srv/pgs/rois2/gom/L3_1D_moda_v2/SST4/` | published copy of the SST4 dailies | new |
 | `seashell:/mnt/sdb/moda_sst4_1d_gom/` | ERDDAP copy of the SST4 dailies (section 6e) | new |
+| `seashell:/mnt/sdb/moda_oc_1d_gom/` | ERDDAP copy of the MODIS OC dailies (section 6e) | new |
 | `/mnt/bay3/gom/L2_vsnpp_local/{r2022_OC,sub}` | local copy of the VIIRS-SNPP L2 OC files (+ NASA finals/NRT downloaded by `update_l2_reprocessed.py`) | new |
 | `/mnt/bay4/gom/L3_1D_snpp_v2/OC/`, `/mnt/bay3/gom/L3_1D_snpp_v2/OC/`, `/srv/pgs/rois2/gom/L3_1D_snpp_v2/OC/` | VIIRS-SNPP dailies (master, SSD copy, published); state in `/mnt/bay3/gom/state_snpp_v2/daily/` | new |
 | `/mnt/bay4/gom/L2_superseded/`, `L2_superseded_vsnpp/` | old L2 versions replaced by `update_l2_reprocessed.py` (backup) | new |
@@ -435,7 +438,7 @@ the download stage (6d) takes over, reusing this logic.
 4. bay4 backup mirror.
 5. SST4 2002-2024 and VIIRS 2012-2024 dailies (VIIRS: replace the 2,734
    outdated 2022-2024 granules first); clim/anom for SST4 and VIIRS.
-6. ERDDAP datasets for MODIS OC, VIIRS OC dailies (and composites) once
+6. ERDDAP datasets for VIIRS OC dailies (and composites) once
    finished; lasting fix for the container's stale `datasets.xml`.
 
 ---
@@ -451,6 +454,7 @@ the user removes them.
 | datasetID | source (local master) | seashell dir | status |
 |---|---|---|---|
 | `moda_sst4_1d_gom` | `/mnt/bay4/gom/L3_1D_moda_v2/SST4/` | `/mnt/sdb/moda_sst4_1d_gom/` | live 2026-12-15 (2025-01-01 → 2026-12-14) |
+| `moda_oc_1d_gom` | `/mnt/bay4/gom/L3_1D_moda_v2/OC/` | `/mnt/sdb/moda_oc_1d_gom/` | XML drafted 2026-12-16 (2002-07-04 → 2026-12-10, ~270 GB) |
 
 Adding a dataset:
 1. Files: `erddap/push_seashell.sh` (add a `push <local> <remote>` line)

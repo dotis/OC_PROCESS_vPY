@@ -1,0 +1,22 @@
+MODIS-Aqua daily ocean color for the Gulf of Mexico, 1 km, with 8-day
+climatology and anomaly layers, from the new IMaRS Python pipeline
+(OC_PROCESS_vPY, branch moda-v2: `moda/make_daily_l3.py`,
+`moda/make_climatology.py`, `moda/add_anomalies.py`).
+
+- Grid: 1/96 deg plate carree, 18-31N, 98-78.5W (1248 x 1872).
+- Method: NASA OB.DAAC L2 OC (R2022.0; finals where available, else NRT),
+  OCSSW l2bin flaguse LAND,CLDICE,HIGLINT, area_weighting=3; l3mapgen
+  interp=area.
+- Bands: chlor_a, Kd_490, Rrs_667, nflh, par, ABI (Hu and Feng 2016).
+  Kd_490, Rrs_667, nflh, par stored as packed shorts, served as float.
+- STRAYLIGHT_MASK (IMaRS, non-standard): 0 clean, 1 mixed, 2 straylight
+  only. Product bands are not straylight-masked.
+- Anomaly layers: `<band>_clim` (8-day climatology for the day of year,
+  base 2003-2022, straylight level 2 excluded), `<band>_anom` = band - clim,
+  `chlor_a_anom_log` = log10(chlor_a / chlor_a_clim).
+- Files: `A<yyyymmdd>_GOM_OC_1D.nc` (no time dimension; time comes from the
+  file name).
+- Server path: `/mnt/sdb/moda_oc_1d_gom/` on seashell, filled by
+  `erddap/push_seashell.sh` in OC_PROCESS_vPY. About 8,900 files, 270 GB.
+- Coverage at creation (2026-12-16): 2002-07-04 to 2026-12-10.
+- Not the same as the legacy gpt-made MODIS OC datasets on this server.

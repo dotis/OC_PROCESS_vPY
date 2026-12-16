@@ -1,0 +1,413 @@
+<!--
+  ERDDAP dataset: MODIS-Aqua daily ocean color, Gulf of Mexico, 1 km (new pipeline),
+  with 8-day climatology and anomaly layers.
+  Lives in github.com/USF-IMARS/erddap-config as datasets/moda_oc_1d_gom/dataset.xml.
+
+  Files:  A<yyyymmdd>_GOM_OC_1D.nc  (lat, lon) - no time dimension; ERDDAP
+          takes time from the file name (***fileName axis).
+  Copied by:  erddap/push_seashell.sh  (rsync to fileDir below).
+  Produced by: moda/make_daily_l3.py (README 3.1-3.4) and moda/add_anomalies.py
+          (README 3.5; climatology from moda/make_climatology.py).
+  Kd_490, Rrs_667, nflh, par are packed shorts; ERDDAP unpacks to float.
+  2002-07-04 onward, ~8,900 files, ~270 GB.
+-->
+<dataset type="EDDGridFromNcFiles" datasetID="moda_oc_1d_gom" active="true">
+    <reloadEveryNMinutes>1440</reloadEveryNMinutes>
+    <updateEveryNMillis>10000</updateEveryNMillis>
+    <fileDir>/mnt/sdb/moda_oc_1d_gom/</fileDir>
+    <fileNameRegex>A\d{8}_GOM_OC_1D\.nc</fileNameRegex>
+    <recursive>false</recursive>
+    <pathRegex>.*</pathRegex>
+    <metadataFrom>last</metadataFrom>
+    <matchAxisNDigits>20</matchAxisNDigits>
+    <fileTableInMemory>false</fileTableInMemory>
+    <addAttributes>
+        <att name="cdm_data_type">Grid</att>
+        <att name="Conventions">CF-1.10, COARDS, ACDD-1.3</att>
+        <att name="title">MODIS-Aqua Daily Ocean Color with Anomalies, Gulf of Mexico, 1 km</att>
+        <att name="summary">Daily ocean color for the Gulf of Mexico (18-31N, 98-78.5W) from MODIS-Aqua, on a 1/96 degree (~1 km) plate carree grid. NASA OB.DAAC Level-2 OC granules (R2022.0 final processing where available, else near-real-time) are binned with OCSSW l2bin (flaguse LAND,CLDICE,HIGLINT, area_weighting=3) and mapped with l3mapgen (interp=area). Bands: chlor_a, Kd_490, Rrs_667, nflh, par, and ABI (Algal Bloom Index, Hu and Feng 2016). Product bands keep straylight-affected data; STRAYLIGHT_MASK (IMaRS, non-standard) marks cells: 0 clean, 1 mixed, 2 straylight only. Each day also carries the 8-day climatological mean (base 2003-2022, straylight level 2 excluded) for its day of year (&lt;band&gt;_clim) and the anomaly (&lt;band&gt;_anom = band - clim; chlor_a_anom_log = log10(chlor_a/chlor_a_clim)). Anomalies are given for all cells: screen with STRAYLIGHT_MASK.</att>
+        <att name="keywords">Earth Science &gt; Oceans &gt; Ocean Optics &gt; Ocean Color, Earth Science &gt; Oceans &gt; Ocean Chemistry &gt; Chlorophyll, MODIS, Aqua, chlorophyll, Kd_490, fluorescence, nflh, PAR, ABI, anomaly, climatology, Gulf of Mexico, IMaRS, USF</att>
+        <att name="keywords_vocabulary">GCMD Science Keywords</att>
+        <att name="institution">USF IMaRS</att>
+        <att name="creator_name">USF Institute for Marine Remote Sensing (IMaRS)</att>
+        <att name="creator_type">institution</att>
+        <att name="creator_url">https://imars.marine.usf.edu</att>
+        <att name="infoUrl">https://imars.marine.usf.edu</att>
+        <att name="publisher_name">USF IMaRS</att>
+        <att name="publisher_type">institution</att>
+        <att name="publisher_url">https://imars.marine.usf.edu</att>
+        <att name="acknowledgement">MODIS-Aqua Level-2 OC data: NASA Ocean Biology Distributed Active Archive Center (OB.DAAC).</att>
+        <att name="source">satellite observation: Aqua, MODIS; NASA OB.DAAC L2 OC (R2022.0)</att>
+        <att name="platform">Aqua</att>
+        <att name="instrument">MODIS</att>
+        <att name="processing_level">L3 mapped</att>
+        <att name="license">The data may be used and redistributed for free but is not intended for legal use, since it may contain inaccuracies. Neither the data Contributor, ERD, NOAA, nor the United States Government, nor any of their employees or contractors, makes any warranty, express or implied, including warranties of merchantability and fitness for a particular purpose, or assumes any legal liability for the accuracy, completeness, or usefulness, of this information.</att>
+        <att name="standard_name_vocabulary">CF Standard Name Table v70</att>
+        <att name="geospatial_lat_resolution" type="double">0.010416667</att>
+        <att name="geospatial_lon_resolution" type="double">0.010416667</att>
+        <!-- per-file attributes that are wrong or noisy for an aggregated dataset -->
+        <att name="date">null</att>
+        <att name="date_created">null</att>
+        <att name="time_coverage_start">null</att>
+        <att name="time_coverage_end">null</att>
+        <att name="input_granules">null</att>
+        <att name="n_input_granules">null</att>
+        <att name="ocssw_root">null</att>
+        <att name="anomaly_climatology">null</att>
+        <att name="anomaly_climatology_created">null</att>
+        <att name="anomaly_climatology_type">null</att>
+        <att name="anomaly_climatology_bin">null</att>
+        <att name="anomaly_date_added">null</att>
+    </addAttributes>
+    <axisVariable>
+        <sourceName>***fileName,timeFormat=yyyyMMdd,A(\d{8})_GOM_OC_1D\.nc,1</sourceName>
+        <destinationName>time</destinationName>
+        <addAttributes>
+            <att name="long_name">Time (UTC date)</att>
+            <att name="standard_name">time</att>
+            <att name="ioos_category">Time</att>
+            <att name="units">seconds since 1970-01-01T00:00:00Z</att>
+        </addAttributes>
+    </axisVariable>
+    <axisVariable>
+        <sourceName>lat</sourceName>
+        <destinationName>latitude</destinationName>
+        <addAttributes>
+            <att name="ioos_category">Location</att>
+            <att name="valid_min">null</att>
+            <att name="valid_max">null</att>
+        </addAttributes>
+    </axisVariable>
+    <axisVariable>
+        <sourceName>lon</sourceName>
+        <destinationName>longitude</destinationName>
+        <addAttributes>
+            <att name="ioos_category">Location</att>
+            <att name="valid_min">null</att>
+            <att name="valid_max">null</att>
+        </addAttributes>
+    </axisVariable>
+    <dataVariable>
+        <sourceName>chlor_a</sourceName>
+        <destinationName>chlor_a</destinationName>
+        <dataType>float</dataType>
+        <addAttributes>
+            <att name="ioos_category">Ocean Color</att>
+            <att name="colorBarMinimum" type="double">0.01</att>
+            <att name="colorBarMaximum" type="double">20</att>
+            <att name="colorBarPalette">KT_algae</att>
+            <att name="colorBarScale">Log</att>
+            <att name="display_scale">null</att>
+            <att name="display_min">null</att>
+            <att name="display_max">null</att>
+        </addAttributes>
+    </dataVariable>
+    <dataVariable>
+        <sourceName>Kd_490</sourceName>
+        <destinationName>Kd_490</destinationName>
+        <dataType>short</dataType>
+        <addAttributes>
+            <att name="ioos_category">Optical Properties</att>
+            <att name="colorBarMinimum" type="double">0.01</att>
+            <att name="colorBarMaximum" type="double">5</att>
+            <att name="colorBarPalette">KT_turbid</att>
+            <att name="colorBarScale">Log</att>
+            <att name="display_scale">null</att>
+            <att name="display_min">null</att>
+            <att name="display_max">null</att>
+        </addAttributes>
+    </dataVariable>
+    <dataVariable>
+        <sourceName>Rrs_667</sourceName>
+        <destinationName>Rrs_667</destinationName>
+        <dataType>short</dataType>
+        <addAttributes>
+            <att name="ioos_category">Optical Properties</att>
+            <att name="colorBarMinimum" type="double">0</att>
+            <att name="colorBarMaximum" type="double">0.015</att>
+            <att name="colorBarPalette">Rainbow</att>
+            <att name="colorBarScale">Linear</att>
+            <att name="display_scale">null</att>
+            <att name="display_min">null</att>
+            <att name="display_max">null</att>
+        </addAttributes>
+    </dataVariable>
+    <dataVariable>
+        <sourceName>nflh</sourceName>
+        <destinationName>nflh</destinationName>
+        <dataType>short</dataType>
+        <addAttributes>
+            <att name="ioos_category">Ocean Color</att>
+            <att name="colorBarMinimum" type="double">0</att>
+            <att name="colorBarMaximum" type="double">0.5</att>
+            <att name="colorBarPalette">Rainbow</att>
+            <att name="colorBarScale">Linear</att>
+            <att name="display_scale">null</att>
+            <att name="display_min">null</att>
+            <att name="display_max">null</att>
+        </addAttributes>
+    </dataVariable>
+    <dataVariable>
+        <sourceName>par</sourceName>
+        <destinationName>par</destinationName>
+        <dataType>short</dataType>
+        <addAttributes>
+            <att name="ioos_category">Optical Properties</att>
+            <att name="colorBarMinimum" type="double">0</att>
+            <att name="colorBarMaximum" type="double">70</att>
+            <att name="colorBarPalette">Rainbow</att>
+            <att name="colorBarScale">Linear</att>
+            <att name="display_scale">null</att>
+            <att name="display_min">null</att>
+            <att name="display_max">null</att>
+        </addAttributes>
+    </dataVariable>
+    <dataVariable>
+        <sourceName>ABI</sourceName>
+        <destinationName>ABI</destinationName>
+        <dataType>float</dataType>
+        <addAttributes>
+            <att name="ioos_category">Ocean Color</att>
+            <att name="colorBarMinimum" type="double">-0.05</att>
+            <att name="colorBarMaximum" type="double">0.3</att>
+            <att name="colorBarPalette">Rainbow</att>
+            <att name="colorBarScale">Linear</att>
+            <att name="display_scale">null</att>
+            <att name="display_min">null</att>
+            <att name="display_max">null</att>
+        </addAttributes>
+    </dataVariable>
+    <dataVariable>
+        <sourceName>STRAYLIGHT_MASK</sourceName>
+        <destinationName>STRAYLIGHT_MASK</destinationName>
+        <dataType>byte</dataType>
+        <addAttributes>
+            <att name="ioos_category">Quality</att>
+            <att name="colorBarMinimum" type="double">0</att>
+            <att name="colorBarMaximum" type="double">2</att>
+            <att name="colorBarNSections" type="int">3</att>
+            <att name="colorBarPalette">OceanDepth</att>
+        </addAttributes>
+    </dataVariable>
+    <dataVariable>
+        <sourceName>chlor_a_clim</sourceName>
+        <destinationName>chlor_a_clim</destinationName>
+        <dataType>float</dataType>
+        <addAttributes>
+            <att name="ioos_category">Ocean Color</att>
+            <att name="colorBarMinimum" type="double">0.01</att>
+            <att name="colorBarMaximum" type="double">20</att>
+            <att name="colorBarPalette">KT_algae</att>
+            <att name="colorBarScale">Log</att>
+            <att name="display_scale">null</att>
+            <att name="display_min">null</att>
+            <att name="display_max">null</att>
+            <att name="source">null</att>
+            <att name="_QuantizeBitGroomNumberOfSignificantDigits">null</att>
+        </addAttributes>
+    </dataVariable>
+    <dataVariable>
+        <sourceName>chlor_a_anom</sourceName>
+        <destinationName>chlor_a_anom</destinationName>
+        <dataType>float</dataType>
+        <addAttributes>
+            <att name="ioos_category">Ocean Color</att>
+            <att name="colorBarMinimum" type="double">-2</att>
+            <att name="colorBarMaximum" type="double">2</att>
+            <att name="colorBarPalette">BlueWhiteRed</att>
+            <att name="colorBarScale">Linear</att>
+            <att name="display_scale">null</att>
+            <att name="display_min">null</att>
+            <att name="display_max">null</att>
+            <att name="source">null</att>
+            <att name="_QuantizeBitGroomNumberOfSignificantDigits">null</att>
+        </addAttributes>
+    </dataVariable>
+    <dataVariable>
+        <sourceName>chlor_a_anom_log</sourceName>
+        <destinationName>chlor_a_anom_log</destinationName>
+        <dataType>float</dataType>
+        <addAttributes>
+            <att name="ioos_category">Ocean Color</att>
+            <att name="colorBarMinimum" type="double">-0.5</att>
+            <att name="colorBarMaximum" type="double">0.5</att>
+            <att name="colorBarPalette">BlueWhiteRed</att>
+            <att name="colorBarScale">Linear</att>
+            <att name="display_scale">null</att>
+            <att name="display_min">null</att>
+            <att name="display_max">null</att>
+            <att name="source">null</att>
+            <att name="_QuantizeBitGroomNumberOfSignificantDigits">null</att>
+        </addAttributes>
+    </dataVariable>
+    <dataVariable>
+        <sourceName>Kd_490_clim</sourceName>
+        <destinationName>Kd_490_clim</destinationName>
+        <dataType>float</dataType>
+        <addAttributes>
+            <att name="ioos_category">Optical Properties</att>
+            <att name="colorBarMinimum" type="double">0.01</att>
+            <att name="colorBarMaximum" type="double">5</att>
+            <att name="colorBarPalette">KT_turbid</att>
+            <att name="colorBarScale">Log</att>
+            <att name="display_scale">null</att>
+            <att name="display_min">null</att>
+            <att name="display_max">null</att>
+            <att name="source">null</att>
+            <att name="_QuantizeBitGroomNumberOfSignificantDigits">null</att>
+        </addAttributes>
+    </dataVariable>
+    <dataVariable>
+        <sourceName>Kd_490_anom</sourceName>
+        <destinationName>Kd_490_anom</destinationName>
+        <dataType>float</dataType>
+        <addAttributes>
+            <att name="ioos_category">Optical Properties</att>
+            <att name="colorBarMinimum" type="double">-0.5</att>
+            <att name="colorBarMaximum" type="double">0.5</att>
+            <att name="colorBarPalette">BlueWhiteRed</att>
+            <att name="colorBarScale">Linear</att>
+            <att name="display_scale">null</att>
+            <att name="display_min">null</att>
+            <att name="display_max">null</att>
+            <att name="source">null</att>
+            <att name="_QuantizeBitGroomNumberOfSignificantDigits">null</att>
+        </addAttributes>
+    </dataVariable>
+    <dataVariable>
+        <sourceName>Rrs_667_clim</sourceName>
+        <destinationName>Rrs_667_clim</destinationName>
+        <dataType>float</dataType>
+        <addAttributes>
+            <att name="ioos_category">Optical Properties</att>
+            <att name="colorBarMinimum" type="double">0</att>
+            <att name="colorBarMaximum" type="double">0.015</att>
+            <att name="colorBarPalette">Rainbow</att>
+            <att name="colorBarScale">Linear</att>
+            <att name="display_scale">null</att>
+            <att name="display_min">null</att>
+            <att name="display_max">null</att>
+            <att name="source">null</att>
+            <att name="_QuantizeBitGroomNumberOfSignificantDigits">null</att>
+        </addAttributes>
+    </dataVariable>
+    <dataVariable>
+        <sourceName>Rrs_667_anom</sourceName>
+        <destinationName>Rrs_667_anom</destinationName>
+        <dataType>float</dataType>
+        <addAttributes>
+            <att name="ioos_category">Optical Properties</att>
+            <att name="colorBarMinimum" type="double">-0.003</att>
+            <att name="colorBarMaximum" type="double">0.003</att>
+            <att name="colorBarPalette">BlueWhiteRed</att>
+            <att name="colorBarScale">Linear</att>
+            <att name="display_scale">null</att>
+            <att name="display_min">null</att>
+            <att name="display_max">null</att>
+            <att name="source">null</att>
+            <att name="_QuantizeBitGroomNumberOfSignificantDigits">null</att>
+        </addAttributes>
+    </dataVariable>
+    <dataVariable>
+        <sourceName>nflh_clim</sourceName>
+        <destinationName>nflh_clim</destinationName>
+        <dataType>float</dataType>
+        <addAttributes>
+            <att name="ioos_category">Ocean Color</att>
+            <att name="colorBarMinimum" type="double">0</att>
+            <att name="colorBarMaximum" type="double">0.5</att>
+            <att name="colorBarPalette">Rainbow</att>
+            <att name="colorBarScale">Linear</att>
+            <att name="display_scale">null</att>
+            <att name="display_min">null</att>
+            <att name="display_max">null</att>
+            <att name="source">null</att>
+            <att name="_QuantizeBitGroomNumberOfSignificantDigits">null</att>
+        </addAttributes>
+    </dataVariable>
+    <dataVariable>
+        <sourceName>nflh_anom</sourceName>
+        <destinationName>nflh_anom</destinationName>
+        <dataType>float</dataType>
+        <addAttributes>
+            <att name="ioos_category">Ocean Color</att>
+            <att name="colorBarMinimum" type="double">-0.1</att>
+            <att name="colorBarMaximum" type="double">0.1</att>
+            <att name="colorBarPalette">BlueWhiteRed</att>
+            <att name="colorBarScale">Linear</att>
+            <att name="display_scale">null</att>
+            <att name="display_min">null</att>
+            <att name="display_max">null</att>
+            <att name="source">null</att>
+            <att name="_QuantizeBitGroomNumberOfSignificantDigits">null</att>
+        </addAttributes>
+    </dataVariable>
+    <dataVariable>
+        <sourceName>par_clim</sourceName>
+        <destinationName>par_clim</destinationName>
+        <dataType>float</dataType>
+        <addAttributes>
+            <att name="ioos_category">Optical Properties</att>
+            <att name="colorBarMinimum" type="double">0</att>
+            <att name="colorBarMaximum" type="double">70</att>
+            <att name="colorBarPalette">Rainbow</att>
+            <att name="colorBarScale">Linear</att>
+            <att name="display_scale">null</att>
+            <att name="display_min">null</att>
+            <att name="display_max">null</att>
+            <att name="source">null</att>
+            <att name="_QuantizeBitGroomNumberOfSignificantDigits">null</att>
+        </addAttributes>
+    </dataVariable>
+    <dataVariable>
+        <sourceName>par_anom</sourceName>
+        <destinationName>par_anom</destinationName>
+        <dataType>float</dataType>
+        <addAttributes>
+            <att name="ioos_category">Optical Properties</att>
+            <att name="colorBarMinimum" type="double">-20</att>
+            <att name="colorBarMaximum" type="double">20</att>
+            <att name="colorBarPalette">BlueWhiteRed</att>
+            <att name="colorBarScale">Linear</att>
+            <att name="display_scale">null</att>
+            <att name="display_min">null</att>
+            <att name="display_max">null</att>
+            <att name="source">null</att>
+            <att name="_QuantizeBitGroomNumberOfSignificantDigits">null</att>
+        </addAttributes>
+    </dataVariable>
+    <dataVariable>
+        <sourceName>ABI_clim</sourceName>
+        <destinationName>ABI_clim</destinationName>
+        <dataType>float</dataType>
+        <addAttributes>
+            <att name="ioos_category">Ocean Color</att>
+            <att name="colorBarMinimum" type="double">-0.05</att>
+            <att name="colorBarMaximum" type="double">0.3</att>
+            <att name="colorBarPalette">Rainbow</att>
+            <att name="colorBarScale">Linear</att>
+            <att name="display_scale">null</att>
+            <att name="display_min">null</att>
+            <att name="display_max">null</att>
+            <att name="source">null</att>
+            <att name="_QuantizeBitGroomNumberOfSignificantDigits">null</att>
+        </addAttributes>
+    </dataVariable>
+    <dataVariable>
+        <sourceName>ABI_anom</sourceName>
+        <destinationName>ABI_anom</destinationName>
+        <dataType>float</dataType>
+        <addAttributes>
+            <att name="ioos_category">Ocean Color</att>
+            <att name="colorBarMinimum" type="double">-0.1</att>
+            <att name="colorBarMaximum" type="double">0.1</att>
+            <att name="colorBarPalette">BlueWhiteRed</att>
+            <att name="colorBarScale">Linear</att>
+            <att name="display_scale">null</att>
+            <att name="display_min">null</att>
+            <att name="display_max">null</att>
+            <att name="source">null</att>
+            <att name="_QuantizeBitGroomNumberOfSignificantDigits">null</att>
+        </addAttributes>
+    </dataVariable>
+</dataset>
