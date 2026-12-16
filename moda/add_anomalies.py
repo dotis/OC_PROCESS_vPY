@@ -44,6 +44,7 @@ from netCDF4 import Dataset
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import config as C  # noqa: E402
 from make_daily_l3 import copy_atomic, publish  # noqa: E402
+import make_daily_l3  # noqa: E402
 
 log = logging.getLogger("anomalies")
 FILL = np.float32(-32767.0)
@@ -156,9 +157,9 @@ def write_layers(src_path, out_path, clim, meta):
     os.replace(tmp, out_path)
 
 
-def do_bin(idx, days, force, outdir, climdir=C.FAST_CLIM_DIR):
+def do_bin(idx, days, force, outdir, climdir=None):
     """All requested days in one 8-day bin (the clim file is read once)."""
-    clim_path = f"{climdir}/{C.clim_name('8D', idx)}"
+    clim_path = f"{climdir or C.FAST_CLIM_DIR}/{C.clim_name('8D', idx)}"
     if not os.path.exists(clim_path):
         return [dict(date=f"{d:%Y%m%d}", status="failed",
                      error=f"missing climatology {clim_path}") for d in days]
@@ -166,7 +167,7 @@ def do_bin(idx, days, force, outdir, climdir=C.FAST_CLIM_DIR):
     res = []
     for d in days:
         t0 = time.time()
-        name = f"A{d:%Y%m%d}_GOM_OC_1D.nc"
+        name = f"{C.DAILY_LETTER}{d:%Y%m%d}_GOM_OC_1D.nc"
         src = f"{C.FAST_DAILY_DIR}/{name}"
         r = dict(date=f"{d:%Y%m%d}")
         try:
@@ -201,13 +202,16 @@ def main():
     ap.add_argument("--workers", type=int, default=8)
     ap.add_argument("--force", action="store_true")
     ap.add_argument("--out", help="test output dir (daily files left unchanged)")
-    ap.add_argument("--clim-dir", default=C.FAST_CLIM_DIR, help="for tests")
+    ap.add_argument("--clim-dir", help="for tests (default: the sensor's clim dir)")
+    ap.add_argument("--sensor", default="moda", choices=sorted(C.CLIM_SENSORS))
     args = ap.parse_args()
+    C.use_clim_sensor(args.sensor)
+    make_daily_l3.configure(args.sensor)   # publish() -> this sensor's pgs dir
     C.check_mounts()
     os.makedirs(C.LOG_DIR, exist_ok=True)
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s",
                         handlers=[logging.StreamHandler(), logging.FileHandler(
-                            f"{C.LOG_DIR}/anomalies_{dt.date.today():%Y%m%d}.log")])
+                            f"{C.LOG_DIR}/anomalies_{'' if args.sensor == 'moda' else args.sensor + '_'}{dt.date.today():%Y%m%d}.log")])
     if args.dates:
         days = [dt.date.fromisoformat(d) for d in args.dates]
     elif args.start and args.end:
@@ -218,7 +222,7 @@ def main():
     if args.out:
         os.makedirs(args.out, exist_ok=True)
     else:   # same lock as make_daily_l3: never rewrite a day while it is built
-        lock = open(f"{C.LOCK_DIR}/daily_l3.lock", "w")
+        lock = open(f"{C.LOCK_DIR}/{C.DAILY_LOCK}", "w")
         try:
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError:

@@ -25,6 +25,8 @@ Each output file holds, for every band <b>:
 Files (one per bin):
   GOM_MODA_OC_CLIM_8D_D<doy0>-<doy1>_2003-2022.nc   (46)
   GOM_MODA_OC_CLIM_MO_M<mm>_2003-2022.nc             (12)
+  (--sensor vsnpp: GOM_VSNPP_OC_CLIM_..._2013-2025.nc; base and bands in
+  config.CLIM_SENSORS)
 written to the SSD working copy (FAST_CLIM_DIR), copied to the local master
 (MASTER_CLIM_DIR, bay4) and, when reachable, to /srv/pgs (PGS_CLIM_DIR).
 An existing file is replaced only with --force (climatologies are meant to
@@ -50,7 +52,6 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import config as C  # noqa: E402
 
 log = logging.getLogger("clim")
-DAILY_DIR = C.FAST_DAILY_DIR           # SSD copy (identical to the bay4 master)
 
 
 def bin_days(kind, idx, year):
@@ -98,7 +99,7 @@ def build_bin(kind, idx, outdir, force):
     for year in range(y0, y1 + 1):
         ys = yn = None
         for d in bin_days(kind, idx, year):
-            path = f"{DAILY_DIR}/A{d:%Y%m%d}_GOM_OC_1D.nc"
+            path = f"{C.FAST_DAILY_DIR}/{C.DAILY_LETTER}{d:%Y%m%d}_GOM_OC_1D.nc"
             if not os.path.exists(path):
                 continue
             stray, bands, g = read_day(path)
@@ -187,7 +188,7 @@ def build_bin(kind, idx, outdir, force):
             span = f"month {idx + 1:02d}"
         now = dt.datetime.now(dt.timezone.utc)
         ds.setncatts(dict(
-            title=f"MODIS-Aqua {C.REGION} ocean color climatology, "
+            title=f"{C.SENSOR_NAME} {C.REGION} ocean color climatology, "
                   f"{'8-day' if kind == '8D' else 'monthly'}, {span}",
             climatology_version=C.CLIM_VERSION,
             climatology_type="8-day" if kind == "8D" else "monthly",
@@ -231,17 +232,19 @@ def copy_atomic(src, dst):
 def main():
     ap = argparse.ArgumentParser(description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--sensor", default="moda", choices=sorted(C.CLIM_SENSORS))
     ap.add_argument("--sets", nargs="+", default=["8D", "MO"], choices=["8D", "MO"])
     ap.add_argument("--bins", nargs="+", type=int, help="bin numbers (1-based)")
     ap.add_argument("--workers", type=int, default=8)
     ap.add_argument("--force", action="store_true", help="replace existing files")
     ap.add_argument("--out", help="test output dir (no copies to bay4/pgs)")
     args = ap.parse_args()
+    C.use_clim_sensor(args.sensor)
     C.check_mounts()
     os.makedirs(C.LOG_DIR, exist_ok=True)
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s",
                         handlers=[logging.StreamHandler(), logging.FileHandler(
-                            f"{C.LOG_DIR}/climatology_{dt.date.today():%Y%m%d}.log")])
+                            f"{C.LOG_DIR}/climatology_{'' if args.sensor == 'moda' else args.sensor + '_'}{dt.date.today():%Y%m%d}.log")])
     outdir = args.out or C.FAST_CLIM_DIR
     jobs = [(k, i) for k in args.sets for i in range(46 if k == "8D" else 12)
             if not args.bins or i + 1 in args.bins]

@@ -222,14 +222,48 @@ FAST_CLIM_DIR = f"{FAST_ROOT}/L3_CLIM_moda_v2/OC"       # SSD working copy
 PGS_CLIM_DIR = f"{PGS_ROOT}/L3_CLIM_moda_v2/OC"         # published copy
 
 
+CLIM_PREFIX = "GOM_MODA_OC"
+DAILY_LETTER = "A"
+SENSOR_NAME = "MODIS-Aqua"
+DAILY_LOCK = "daily_l3.lock"
+
+# Climatology / anomaly settings per sensor (make_climatology.py and
+# add_anomalies.py --sensor). VIIRS-SNPP base 2013-2025 (user 2026-12-16:
+# full years only; VIIRS starts 2012-01-02).
+CLIM_SENSORS = {
+    "moda": dict(CLIM_PREFIX="GOM_MODA_OC", CLIM_BASE=CLIM_BASE,
+                 CLIM_BANDS=CLIM_BANDS, DAILY_LETTER="A", SENSOR_NAME="MODIS-Aqua",
+                 FAST_DAILY_DIR=FAST_DAILY_DIR, MASTER_DAILY_DIR=MASTER_DAILY_DIR,
+                 DAILY_DIR=DAILY_DIR, FAST_CLIM_DIR=FAST_CLIM_DIR,
+                 MASTER_CLIM_DIR=MASTER_CLIM_DIR, PGS_CLIM_DIR=PGS_CLIM_DIR,
+                 DAILY_LOCK="daily_l3.lock"),
+    "vsnpp": dict(CLIM_PREFIX="GOM_VSNPP_OC", CLIM_BASE=(2013, 2025),
+                  CLIM_BANDS=["chlor_a", "Kd_490", "Rrs_671", "par"],
+                  DAILY_LETTER="V", SENSOR_NAME="VIIRS-SNPP",
+                  FAST_DAILY_DIR=f"{FAST_ROOT}/L3_1D_snpp_v2/OC",
+                  MASTER_DAILY_DIR=f"{MASTER_ROOT}/L3_1D_snpp_v2/OC",
+                  DAILY_DIR=f"{PGS_ROOT}/L3_1D_snpp_v2/OC",
+                  FAST_CLIM_DIR=f"{FAST_ROOT}/L3_CLIM_snpp_v2/OC",
+                  MASTER_CLIM_DIR=f"{MASTER_ROOT}/L3_CLIM_snpp_v2/OC",
+                  PGS_CLIM_DIR=f"{PGS_ROOT}/L3_CLIM_snpp_v2/OC",
+                  DAILY_LOCK="daily_l3_vsnpp.lock"),
+}
+
+
+def use_clim_sensor(sensor):
+    """Point the climatology/anomaly settings of this module at one sensor
+    (call before creating worker processes; they inherit it by fork)."""
+    globals().update(CLIM_SENSORS[sensor])
+
+
 def clim_name(kind, idx):
     """kind '8D' (idx 0..45) or 'MO' (idx 0..11) -> file name."""
     y0, y1 = CLIM_BASE
     if kind == "8D":
         d0 = 8 * idx + 1
         d1 = min(d0 + 7, 366)
-        return f"GOM_MODA_OC_CLIM_8D_D{d0:03d}-{d1:03d}_{y0}-{y1}.nc"
-    return f"GOM_MODA_OC_CLIM_MO_M{idx + 1:02d}_{y0}-{y1}.nc"
+        return f"{CLIM_PREFIX}_CLIM_8D_D{d0:03d}-{d1:03d}_{y0}-{y1}.nc"
+    return f"{CLIM_PREFIX}_CLIM_MO_M{idx + 1:02d}_{y0}-{y1}.nc"
 
 
 def check_mounts():
