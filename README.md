@@ -462,8 +462,9 @@ the download stage (6d) takes over, reusing this logic.
    `pilot/continuity_2021.py`.
 3. Nightly driver + status email; cron activation after observed runs.
    Include: `update_l2_reprocessed.py` (finals, then `--nrt` tail) for
-   moda, moda_sst4, vsnpp; daily builds; `erddap/push_seashell.sh`. Pin
-   `/usr/bin/python3`.
+   moda and moda_sst4; daily builds; `erddap/push_seashell.sh`. Pin
+   `/usr/bin/python3`. No VIIRS-SNPP updates: its record ends 2026-11-02
+   (user, 2026-12-16), so vsnpp/vsnpp_sstn are one-time builds.
 4. bay4 backup mirror.
 5. SST4 2002-2024 and VIIRS 2012-2024 dailies (VIIRS: replace the 2,734
    outdated 2022-2024 granules first); clim/anom for SST4 and VIIRS.
