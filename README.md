@@ -14,8 +14,7 @@ Status (2026-12-16):
   rebuilt 2026-12-16 (30 days that failed on NFS I/O errors retried OK).
 - Climatologies (58 files) rebuilt and clim/anom layers added to all 8,893
   dailies 2026-12-16 (`moda/make_climatology.py`, `moda/add_anomalies.py`).
-  ERDDAP dataset `moda_oc_1d_gom` drafted (`erddap/moda_oc_1d_gom.xml`),
-  waiting on the seashell folder and the erddap-config commit (section 6e).
+  Live on ERDDAP as `moda_oc_1d_gom` since 2026-12-16 (section 6e).
 - MODIS-Aqua night SST4 daily (`moda/make_daily_sst4.py`, section 3.6):
   2025-01-01 to 2026-12-14 built, spot-tested vs legacy, live on ERDDAP
   (`moda_sst4_1d_gom`). 2002-2024 still to build.
@@ -454,7 +453,7 @@ the user removes them.
 | datasetID | source (local master) | seashell dir | status |
 |---|---|---|---|
 | `moda_sst4_1d_gom` | `/mnt/bay4/gom/L3_1D_moda_v2/SST4/` | `/mnt/sdb/moda_sst4_1d_gom/` | live 2026-12-15 (2025-01-01 → 2026-12-14) |
-| `moda_oc_1d_gom` | `/mnt/bay4/gom/L3_1D_moda_v2/OC/` | `/mnt/sdb/moda_oc_1d_gom/` | files on seashell 2026-12-16 (8,893, 268 GB, 2002-07-04 → 2026-12-10); XML to erddap-config |
+| `moda_oc_1d_gom` | `/mnt/bay4/gom/L3_1D_moda_v2/OC/` | `/mnt/sdb/moda_oc_1d_gom/` | live 2026-12-16 (2002-07-04 → 2026-12-10; first load after restart ~7 min) |
 
 Disk placement on seashell (user, 2026-12-16; all three 9.1 TB disks had
 >= 7 TB free): spread new datasets so no disk takes all the load.
