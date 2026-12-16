@@ -1,8 +1,12 @@
 #!/usr/bin/env python3
 """
-make_daily_sst4.py - MODIS-Aqua GOM daily L3 night SST4 (new scheme).
+make_daily_sst4.py - GOM daily L3 night SST (new scheme): MODIS-Aqua SST4
+(--sensor moda_sst4, default) and VIIRS-SNPP SST (--sensor vsnpp_sstn).
 
 Decided 2026-12-15 (README 3.6): night 4-um SST only, quality 0-1.
+VIIRS-SNPP (2026-12-16, README 3.6c): same method on NASA L2 SST (11 um),
+night granules, qual_sst 0-1; output V<yyyymmdd>_GOM_SSTN_1D.nc, var sst.
+Settings per sensor: config.SST_DAILY.
 
 Per UTC day:
   1. inputs   one L2 SST4 file per granule (final > OBPG-cut .x > NRT) from
@@ -50,15 +54,22 @@ import config as C  # noqa: E402
 from make_daily_l3 import EmptyDay, copy_atomic, ocssw  # noqa: E402
 
 log = logging.getLogger("daily_sst4")
-PROD = "sst4"
+P = C.SST_DAILY["moda_sst4"]      # set by configure()
+PROD = P["var"]
+
+
+def configure(sensor):
+    global P, PROD
+    P = C.SST_DAILY[sensor]
+    PROD = P["var"]
 
 
 # ---------------------------------------------------------------- inputs
 def day_inputs(ymd):
     """One file per granule: standard final > OBPG-cut .x > NRT."""
     best = {}
-    for d in C.SST4_L2_DIRS:
-        for f in glob.glob(f"{d}/AQUA_MODIS.{ymd}T*.L2.SST4*.nc"):
+    for d in P["l2_dirs"]:
+        for f in glob.glob(f"{d}/{P['prefix']}.{ymd}T*.L2.{P['product']}.*nc"):
             b = os.path.basename(f)
             key = b.split(".L2.")[0]
             rank = 0 if ".NRT." in b else (1 if b.endswith(".x.nc") else 2)
@@ -104,12 +115,12 @@ def check_inputs(files):
 
 # ---------------------------------------------------------------- OCSSW
 def bin_and_map(flist, work):
-    l3b, l3m = f"{work}/sst4_l3b.nc", f"{work}/sst4_l3m.nc"
+    l3b, l3m = f"{work}/sst_l3b.nc", f"{work}/sst_l3m.nc"
     with open(f"{work}/l2bin.par", "w") as f:
         f.write(f"ifile={flist}\nofile={l3b}\nresolution=1\n"
                 f"l3bprod={PROD}\nflaguse={C.SST4_FLAGUSE}\n"
-                f"qual_prod=qual_sst4\nqual_max={C.SST4_QUAL_MAX}\nnight=1\n"
-                f"area_weighting={C.SST4_AREA_WEIGHTING}\nprodtype=regional\n"
+                f"qual_prod={P['qual']}\nqual_max={C.SST4_QUAL_MAX}\nnight=1\n"
+                f"area_weighting={P['area_weighting']}\nprodtype=regional\n"
                 f"latnorth={C.BOX['north']}\nlatsouth={C.BOX['south']}\n"
                 f"loneast={C.BOX['east']}\nlonwest={C.BOX['west']}\n")
     rc, out = ocssw("l2bin", "l2bin.par", work)
@@ -154,14 +165,14 @@ def write_daily(path, l3m, ymd, inputs):
         o = out.createVariable(PROD, s.dtype, ("lat", "lon"), zlib=True,
                                complevel=4, shuffle=True, fill_value=fill)
         o.setncatts({k: s.getncattr(k) for k in s.ncattrs() if k != "_FillValue"})
-        o.comment = (f"Night granules only; L2 pixels with qual_sst4 <= "
+        o.comment = (f"Night granules only; L2 pixels with {P['qual']} <= "
                      f"{C.SST4_QUAL_MAX} (0 best, 1 good) and not LAND.")
         s.set_auto_maskandscale(False)
         o.set_auto_maskandscale(False)
         o[:] = s[:]                          # packed values unchanged
         day = dt.datetime.strptime(ymd, "%Y%m%d")
         out.setncatts(dict(
-            title=f"MODIS-Aqua daily L3 night SST (4 um), {C.REGION}",
+            title=f"{P['title']}, {C.REGION}",
             pipeline_version=C.PIPELINE_VERSION,
             date=day.strftime("%Y-%m-%d"),
             time_coverage_start=day.strftime("%Y-%m-%dT00:00:00Z"),
@@ -169,9 +180,9 @@ def write_daily(path, l3m, ymd, inputs):
             day_definition=("UTC date of the night granules (Gulf of Mexico "
                             "night passes are ~06-10 UTC)"),
             l2bin_flaguse=C.SST4_FLAGUSE,
-            l2bin_quality=f"qual_sst4 <= {C.SST4_QUAL_MAX}",
+            l2bin_quality=f"{P['qual']} <= {C.SST4_QUAL_MAX}",
             l2bin_night=np.int32(1),
-            l2bin_area_weighting=np.int32(C.SST4_AREA_WEIGHTING),
+            l2bin_area_weighting=np.int32(P["area_weighting"]),
             l3mapgen="platecarree 1km interp=area",
             ocssw_root=C.OCSSWROOT,
             input_granules="\n".join(os.path.basename(f) for f in inputs),
@@ -189,8 +200,8 @@ def publish(src, name):
     try:
         if not C.pgs_ok():
             return False
-        os.makedirs(C.SST4_PGS_DIR, exist_ok=True)
-        copy_atomic(src, f"{C.SST4_PGS_DIR}/{name}")
+        os.makedirs(P["pgs"], exist_ok=True)
+        copy_atomic(src, f"{P['pgs']}/{name}")
         return True
     except OSError as e:
         log.warning("publish to pgs failed for %s: %s", name, e)
@@ -199,11 +210,11 @@ def publish(src, name):
 
 # ---------------------------------------------------------------- one day
 def out_name(ymd):
-    return f"A{ymd}_GOM_SST4_1D.nc"
+    return f"{P['letter']}{ymd}_GOM_{P['tag']}_1D.nc"
 
 
 def state_path(ymd):
-    return f"{C.SST4_STATE_DIR}/A{ymd}.json"
+    return f"{P['state']}/{P['letter']}{ymd}.json"
 
 
 def needs_build(ymd, inputs, bad, force=False):
@@ -220,21 +231,22 @@ def needs_build(ymd, inputs, bad, force=False):
             st.get("bad_inputs", []) != bad:
         return True, "inputs-changed"
     if st.get("status") == "ok" and not (
-            os.path.exists(f"{C.SST4_MASTER_DIR}/{out_name(ymd)}") and
-            os.path.exists(f"{C.SST4_FAST_DIR}/{out_name(ymd)}")):
+            os.path.exists(f"{P['master']}/{out_name(ymd)}") and
+            os.path.exists(f"{P['fast']}/{out_name(ymd)}")):
         return True, "output-missing"
     if st.get("status") == "failed":
         return True, "retry-failed"
     return False, st.get("status", "?")
 
 
-def build_day(ymd, force=False):
+def build_day(ymd, force=False, sensor="moda_sst4"):
+    configure(sensor)                        # worker processes
     t0 = time.time()
     inputs, bad, nskip = check_inputs(day_inputs(ymd))
     need, why = needs_build(ymd, inputs, bad, force)
     if not need:
         return dict(date=ymd, status="skip", reason=why)
-    work = f"{C.SCRATCH_ROOT}/SST4_A{ymd}_{os.getpid()}"
+    work = f"{C.SCRATCH_ROOT}/{P['tag']}_{P['letter']}{ymd}_{os.getpid()}"
     C.safe_rmtree(work)
     os.makedirs(work)
     st = dict(date=ymd, reason=why, inputs=[os.path.basename(f) for f in inputs],
@@ -247,9 +259,9 @@ def build_day(ymd, force=False):
         with Dataset(l3m) as ds:
             sst = np.ma.filled(ds[PROD][:].astype("f8"), np.nan)
         name = out_name(ymd)
-        fast = f"{C.SST4_FAST_DIR}/{name}"
+        fast = f"{P['fast']}/{name}"
         write_daily(fast, l3m, ymd, inputs)
-        copy_atomic(fast, f"{C.SST4_MASTER_DIR}/{name}")
+        copy_atomic(fast, f"{P['master']}/{name}")
         st["published"] = publish(fast, name)
         st.update(status="ok", n_valid=int(np.isfinite(sst).sum()),
                   sst_median=round(float(np.nanmedian(sst)), 2))
@@ -257,7 +269,7 @@ def build_day(ymd, force=False):
         st.update(status="empty", note=str(e))
     except Exception as e:  # noqa: BLE001 - recorded, retried next run
         st.update(status="failed", error=str(e)[-2000:])
-        keep = f"{C.SCRATCH_ROOT}/failed_SST4_A{ymd}"
+        keep = f"{C.SCRATCH_ROOT}/failed_{P['tag']}_{P['letter']}{ymd}"
         C.safe_rmtree(keep)
         shutil.move(work, keep)              # keep logs for inspection
     finally:
@@ -275,6 +287,7 @@ def build_day(ymd, force=False):
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--sensor", default="moda_sst4", choices=sorted(C.SST_DAILY))
     ap.add_argument("--dates", nargs="+", help="YYYY-MM-DD ...")
     ap.add_argument("--start")
     ap.add_argument("--end")
@@ -283,16 +296,17 @@ def main(argv=None):
     ap.add_argument("--force", action="store_true", help="rebuild even if unchanged")
     args = ap.parse_args(argv)
 
+    configure(args.sensor)
     C.check_mounts()
-    for d in (C.SST4_MASTER_DIR, C.SST4_FAST_DIR, C.SST4_STATE_DIR,
+    stem = "daily_sst4" if args.sensor == "moda_sst4" else f"daily_{args.sensor}"
+    for d in (P["master"], P["fast"], P["state"],
               C.SCRATCH_ROOT, C.LOG_DIR, C.LOCK_DIR):
         os.makedirs(d, exist_ok=True)
     logging.basicConfig(
         level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s",
         handlers=[logging.StreamHandler(),
-                  logging.FileHandler(f"{C.LOG_DIR}/daily_sst4_"
-                                      f"{dt.date.today():%Y%m%d}.log")])
-    lock = open(f"{C.LOCK_DIR}/daily_sst4.lock", "w")
+                  logging.FileHandler(f"{C.LOG_DIR}/{stem}_{dt.date.today():%Y%m%d}.log")])
+    lock = open(f"{C.LOCK_DIR}/{P['lock']}", "w")
     try:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
     except BlockingIOError:
@@ -312,7 +326,7 @@ def main(argv=None):
 
     counts = {}
     with cf.ProcessPoolExecutor(max_workers=args.workers) as pool:
-        futs = {pool.submit(build_day, d, args.force): d for d in days}
+        futs = {pool.submit(build_day, d, args.force, args.sensor): d for d in days}
         for fut in cf.as_completed(futs):
             try:
                 st = fut.result()

@@ -57,6 +57,16 @@ SENSORS = {
                       shared={"r2022_SST4": f"{PGS_ROOT}/L2_MODA_r2022/SST4",
                               "sub": f"{PGS_ROOT}/L2_MODA_sub"},
                       local_root="/mnt/bay3/gom/L2_moda_sst4_local"),
+    # VIIRS-SNPP night SST (user 2026-12-16: set up like MODIS SST4, night
+    # only). NASA L2 SST (11 um; R2019 files, collection version 2016.2),
+    # the product the legacy SSTN files used (SNAP mosaic, qual_sst < 2).
+    "vsnpp_sstn": dict(prefix="SNPP_VIIRS", collection="C1658475743-OB_DAAC",  # VIIRSN_L2_SST
+                       nrt_collection="C1658475742-OB_DAAC",                   # VIIRSN_L2_SST_NRT
+                       product="SST", check_var="sst", archive="r2022_SSTN",
+                       fill_skip=("Day",),
+                       shared={"r2022_SSTN": f"{PGS_ROOT}/L2_VSNPP_r2022/SSTN",
+                               "sub": f"{PGS_ROOT}/L2_VSNPP_sub/SSTN"},
+                       local_root="/mnt/bay4/gom/L2_vsnpp_sstn_local"),  # HDD: 166 GB; bay3 SSD at 78%
 }
 
 # ---------------------------------------------------------------- outputs
@@ -158,6 +168,32 @@ SST4_MASTER_DIR = f"{MASTER_ROOT}/L3_1D_moda_v2/SST4"
 SST4_FAST_DIR = f"{FAST_ROOT}/L3_1D_moda_v2/SST4"
 SST4_PGS_DIR = f"{PGS_ROOT}/L3_1D_moda_v2/SST4"
 SST4_STATE_DIR = f"{FAST_ROOT}/state_moda_v2/daily_sst4"
+
+# Night SST dailies, one profile per sensor (make_daily_sst4.py --sensor).
+SST_DAILY = {
+    "moda_sst4": dict(name="MODIS-Aqua", prefix="AQUA_MODIS", letter="A",
+                      product="SST4", var="sst4", qual="qual_sst4",
+                      title="MODIS-Aqua daily L3 night SST (4 um)",
+                      tag="SST4", l2_dirs=SST4_L2_DIRS,
+                      area_weighting=SST4_AREA_WEIGHTING,
+                      master=SST4_MASTER_DIR, fast=SST4_FAST_DIR,
+                      pgs=SST4_PGS_DIR, state=SST4_STATE_DIR,
+                      lock="daily_sst4.lock"),
+    # Output tag SSTN and letter V as the legacy V<ymd>_GOM_SSTN_1D.nc;
+    # the variable keeps NASA's name "sst" (legacy called it "sstn").
+    "vsnpp_sstn": dict(name="VIIRS-SNPP", prefix="SNPP_VIIRS", letter="V",
+                       product="SST", var="sst", qual="qual_sst",
+                       title="VIIRS-SNPP daily L3 night SST (11 um)",
+                       tag="SSTN",
+                       l2_dirs=[f"{SENSORS['vsnpp_sstn']['local_root']}/{k}"
+                                for k in SENSORS["vsnpp_sstn"]["shared"]],
+                       area_weighting=2,
+                       master=f"{MASTER_ROOT}/L3_1D_snpp_v2/SSTN",
+                       fast=f"{FAST_ROOT}/L3_1D_snpp_v2/SSTN",
+                       pgs=f"{PGS_ROOT}/L3_1D_snpp_v2/SSTN",
+                       state=f"{FAST_ROOT}/state_snpp_v2/daily_sstn",
+                       lock="daily_sst_vsnpp.lock"),
+}
 
 # ---------------------------------------------------------------- climatology
 # Decided 2026-12-07/11/15 (README 3.5, 6b). Two sets: 8-day (fixed DOY bins

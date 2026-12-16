@@ -150,7 +150,7 @@ def local_versions(day):
     """{granule time: [(path, date_created datetime or None, kind)]}"""
     res = {}
     vers = {}
-    for f in glob.glob(f"{LOCAL}/{PREFIX}.{day:%Y%m%d}T*.L2.{PRODUCT}*.nc"):
+    for f in glob.glob(f"{LOCAL}/{PREFIX}.{day:%Y%m%d}T*.L2.{PRODUCT}.*nc"):
         b = os.path.basename(f)
         kind = "nrt" if ".NRT." in b else ("x" if ".x." in b else "final")
         try:
@@ -240,7 +240,7 @@ def have_any(day):
     """Granule times present in ANY local folder of the sensor (any version)."""
     return {os.path.basename(f).split(".")[1]
             for d in LOCAL_DIRS
-            for f in glob.glob(f"{d}/{PREFIX}.{day:%Y%m%d}T*.L2.{PRODUCT}*.nc")}
+            for f in glob.glob(f"{d}/{PREFIX}.{day:%Y%m%d}T*.L2.{PRODUCT}.*nc")}
 
 
 def update_day(day, dry_run, fill=False):
