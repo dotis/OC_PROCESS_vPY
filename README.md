@@ -456,6 +456,13 @@ the user removes them.
 | `moda_sst4_1d_gom` | `/mnt/bay4/gom/L3_1D_moda_v2/SST4/` | `/mnt/sdb/moda_sst4_1d_gom/` | live 2026-12-15 (2025-01-01 → 2026-12-14) |
 | `moda_oc_1d_gom` | `/mnt/bay4/gom/L3_1D_moda_v2/OC/` | `/mnt/sdb/moda_oc_1d_gom/` | XML drafted 2026-12-16 (2002-07-04 → 2026-12-10, ~270 GB) |
 
+Disk placement on seashell (user, 2026-12-16; all three 9.1 TB disks had
+>= 7 TB free): spread new datasets so no disk takes all the load.
+- sdb: `moda_sst4_1d_gom`, `moda_oc_1d_gom`; the new MODIS 8-day sets will
+  replace the legacy `moda_oc_7d_*` sets here (~490 GB freed).
+- sdc: `vsnpp_oc_1d_gom` (when finished).
+- sdd: new composites later; keep room for PACE AOP growth (~1 GB/file).
+
 Adding a dataset:
 1. Files: `erddap/push_seashell.sh` (add a `push <local> <remote>` line)
    rsyncs from bay4 (`-u -d`, no delete). The remote folder must exist and be
