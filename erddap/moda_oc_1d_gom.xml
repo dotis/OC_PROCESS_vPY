@@ -95,7 +95,7 @@
             <att name="ioos_category">Ocean Color</att>
             <att name="colorBarMinimum" type="double">0.01</att>
             <att name="colorBarMaximum" type="double">20</att>
-            <att name="colorBarPalette">KT_algae</att>
+            <att name="colorBarPalette">Rainbow</att>
             <att name="colorBarScale">Log</att>
             <att name="display_scale">null</att>
             <att name="display_min">null</att>
@@ -197,7 +197,7 @@
             <att name="ioos_category">Ocean Color</att>
             <att name="colorBarMinimum" type="double">0.01</att>
             <att name="colorBarMaximum" type="double">20</att>
-            <att name="colorBarPalette">KT_algae</att>
+            <att name="colorBarPalette">Rainbow</att>
             <att name="colorBarScale">Log</att>
             <att name="display_scale">null</att>
             <att name="display_min">null</att>
