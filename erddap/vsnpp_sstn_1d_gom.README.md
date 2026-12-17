@@ -13,5 +13,9 @@ VIIRS-SNPP daily night SST (11 um, NASA SST product) for the Gulf of Mexico,
   file name). `sst` stored as short (scale 0.005), served as degree_C.
 - Server path: `/mnt/sdc/vsnpp_sstn_1d_gom/` on seashell, filled by
   `erddap/push_seashell.sh` in OC_PROCESS_vPY.
-- Coverage at creation (2026-12-16): 2025-01-01 to 2026-11-02 (NASA has no
-  VIIRS-SNPP data after 2026-11-02 so far); earlier years to follow.
+- Coverage: 2012-01-02 to 2026-11-02 (NASA has no
+  VIIRS-SNPP data after 2026-11-02; record closed).
+- Anomaly layers (added 2026-12-17, `moda/make_climatology.py` and
+  `moda/add_anomalies.py`, sensor vsnpp_sstn): `sst_clim` (8-day climatology
+  for the day of year, base 2013-2025, mean of yearly means) and `sst_anom` =
+  sst - sst_clim (degree_C). Stored as float, 4 significant digits.

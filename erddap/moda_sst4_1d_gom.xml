@@ -25,8 +25,8 @@
     <addAttributes>
         <att name="cdm_data_type">Grid</att>
         <att name="Conventions">CF-1.10, COARDS, ACDD-1.3</att>
-        <att name="title">MODIS-Aqua Daily Night SST (4 um), Gulf of Mexico, 1 km</att>
-        <att name="summary">Daily night-time sea surface temperature from the MODIS-Aqua 4 um (SST4) algorithm for the Gulf of Mexico (18-31N, 98-78.5W), on a 1/96 degree (~1 km) plate carree grid. NASA OB.DAAC Level-2 SST4 granules (final processing where available, else near-real-time) are binned with OCSSW l2bin (night granules only, qual_sst4 0-1 = best and good, LAND masked, area_weighting=2) and mapped with l3mapgen (interp=area). The date is the UTC date of the night granules: Gulf night passes are about 07-11 UTC, so each day is the local night ending on that date.</att>
+        <att name="title">MODIS-Aqua Daily Night SST with Anomalies (4 um), Gulf of Mexico, 1 km</att>
+        <att name="summary">Daily night-time sea surface temperature from the MODIS-Aqua 4 um (SST4) algorithm for the Gulf of Mexico (18-31N, 98-78.5W), on a 1/96 degree (~1 km) plate carree grid. NASA OB.DAAC Level-2 SST4 granules (final processing where available, else near-real-time) are binned with OCSSW l2bin (night granules only, qual_sst4 0-1 = best and good, LAND masked, area_weighting=2) and mapped with l3mapgen (interp=area). The date is the UTC date of the night granules: Gulf night passes are about 07-11 UTC, so each day is the local night ending on that date. Each day also carries the 8-day climatological mean (base 2003-2022) for its day of year (sst4_clim) and the anomaly (sst4_anom = sst4 - sst4_clim, degree_C).</att>
         <att name="keywords">Earth Science &gt; Oceans &gt; Ocean Temperature &gt; Sea Surface Temperature, MODIS, Aqua, SST4, night, Gulf of Mexico, IMaRS, USF</att>
         <att name="keywords_vocabulary">GCMD Science Keywords</att>
         <att name="institution">USF IMaRS</att>
@@ -54,6 +54,11 @@
         <att name="input_granules">null</att>
         <att name="n_input_granules">null</att>
         <att name="ocssw_root">null</att>
+        <att name="anomaly_climatology">null</att>
+        <att name="anomaly_climatology_created">null</att>
+        <att name="anomaly_climatology_type">null</att>
+        <att name="anomaly_climatology_bin">null</att>
+        <att name="anomaly_date_added">null</att>
     </addAttributes>
     <axisVariable>
         <sourceName>***fileName,timeFormat=yyyyMMdd,A(\d{8})_GOM_SST4_1D\.nc,1</sourceName>
@@ -96,6 +101,42 @@
             <att name="display_scale">null</att>
             <att name="display_min">null</att>
             <att name="display_max">null</att>
+        </addAttributes>
+    </dataVariable>
+    <dataVariable>
+        <sourceName>sst4_clim</sourceName>
+        <destinationName>sst4_clim</destinationName>
+        <dataType>float</dataType>
+        <addAttributes>
+            <att name="long_name">Sea Surface Temperature, 8-day climatology 2003-2022</att>
+            <att name="ioos_category">Temperature</att>
+            <att name="colorBarMinimum" type="double">10</att>
+            <att name="colorBarMaximum" type="double">32</att>
+            <att name="colorBarPalette">Rainbow</att>
+            <att name="colorBarScale">Linear</att>
+            <att name="display_scale">null</att>
+            <att name="display_min">null</att>
+            <att name="display_max">null</att>
+            <att name="source">null</att>
+            <att name="_QuantizeBitGroomNumberOfSignificantDigits">null</att>
+        </addAttributes>
+    </dataVariable>
+    <dataVariable>
+        <sourceName>sst4_anom</sourceName>
+        <destinationName>sst4_anom</destinationName>
+        <dataType>float</dataType>
+        <addAttributes>
+            <att name="long_name">Sea Surface Temperature anomaly</att>
+            <att name="ioos_category">Temperature</att>
+            <att name="colorBarMinimum" type="double">-3</att>
+            <att name="colorBarMaximum" type="double">3</att>
+            <att name="colorBarPalette">BlueWhiteRed</att>
+            <att name="colorBarScale">Linear</att>
+            <att name="display_scale">null</att>
+            <att name="display_min">null</att>
+            <att name="display_max">null</att>
+            <att name="source">null</att>
+            <att name="_QuantizeBitGroomNumberOfSignificantDigits">null</att>
         </addAttributes>
     </dataVariable>
 </dataset>

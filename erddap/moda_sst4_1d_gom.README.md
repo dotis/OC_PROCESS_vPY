@@ -10,5 +10,9 @@ new IMaRS Python pipeline (OC_PROCESS_vPY, branch moda-v2: `moda/make_daily_sst4
   file name). `sst4` stored as short (scale 0.005), served as degree_C.
 - Server path: `/mnt/sdb/moda_sst4_1d_gom/` on seashell, filled by
   `erddap/push_seashell.sh` in OC_PROCESS_vPY.
-- Coverage at creation (2026-12-15): 2025-01-01 to 2026-12-14; earlier years
-  to follow.
+- Coverage: 2002-07-04 onward (full MODIS-Aqua record), updated nightly by
+  `moda/nightly.py`.
+- Anomaly layers (added 2026-12-17, `moda/make_climatology.py` and
+  `moda/add_anomalies.py`, sensor moda_sst4): `sst4_clim` (8-day climatology
+  for the day of year, base 2003-2022, mean of yearly means) and `sst4_anom` =
+  sst4 - sst4_clim (degree_C). Stored as float, 4 significant digits.
