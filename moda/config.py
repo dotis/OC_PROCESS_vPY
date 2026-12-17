@@ -146,6 +146,9 @@ OC_DAILY = {
     "moda": dict(name="MODIS-Aqua", prefix="AQUA_MODIS", letter="A",
                  l2_dirs=L2_DIRS, bin_groups=BIN_GROUPS, products=PRODUCTS,
                  abi=True, area_weighting=AREA_WEIGHTING,
+                 # all-sky par pass: aw=2 (user 2026-12-17): ~20 s vs ~650 s/day
+                 # at aw=3; 8 days 2007-08: median diff 0, coverage +0.2%.
+                 par_area_weighting=2,
                  master=MASTER_DAILY_DIR, fast=FAST_DAILY_DIR, pgs=DAILY_DIR,
                  state=STATE_DIR, lock="daily_l3.lock"),
     "vsnpp": dict(name="VIIRS-SNPP", prefix="SNPP_VIIRS", letter="V",
