@@ -46,7 +46,7 @@ SENSORS = {
                   fill_skip=("Night",),
                   shared={"r2022_OC": f"{PGS_ROOT}/L2_VSNPP_r2022/OC",
                           "sub": f"{PGS_ROOT}/L2_VSNPP_sub"},
-                  local_root="/mnt/bay3/gom/L2_vsnpp_local"),
+                  local_root="/mnt/bay4/gom/L2_vsnpp_local"),
     # MODIS-Aqua SST4 (4 um, night only; user 2026-12-15). Still R2019.0 at
     # NASA; collection is on OB_DAAC (not OB_CLOUD). The MATLAB subscription
     # folder mixes OC and SST4; only *.L2.SST4* files are mirrored.

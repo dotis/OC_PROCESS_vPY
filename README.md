@@ -284,7 +284,7 @@ User: set up like MODIS SST4, night only, no nflh/ABI.
 | `/srv/pgs/rois2/gom/L3_1D_moda_v2/SST4/` | published copy of the SST4 dailies | new |
 | `seashell:/mnt/sdb/moda_sst4_1d_gom/` | ERDDAP copy of the SST4 dailies (section 6e) | new |
 | `seashell:/mnt/sdb/moda_oc_1d_gom/` | ERDDAP copy of the MODIS OC dailies (section 6e) | new |
-| `/mnt/bay3/gom/L2_vsnpp_local/{r2022_OC,sub}` | local copy of the VIIRS-SNPP L2 OC files (+ NASA finals/NRT downloaded by `update_l2_reprocessed.py`) | new |
+| `/mnt/bay4/gom/L2_vsnpp_local/{r2022_OC,sub}` | local copy of the VIIRS-SNPP L2 OC files (+ NASA finals/NRT downloaded by `update_l2_reprocessed.py`; moved from bay3 2026-12-17, record closed) | new |
 | `/mnt/bay4/gom/L3_1D_snpp_v2/OC/`, `/mnt/bay3/gom/L3_1D_snpp_v2/OC/`, `/srv/pgs/rois2/gom/L3_1D_snpp_v2/OC/` | VIIRS-SNPP dailies (master, SSD copy, published); state in `/mnt/bay3/gom/state_snpp_v2/daily/` | new |
 | `/mnt/bay4/gom/L2_vsnpp_sstn_local/{r2022_SSTN,sub}` | local copy of the VIIRS-SNPP L2 SST files (on bay4, HDD) | new |
 | `/mnt/bay4/gom/L3_1D_snpp_v2/SSTN/`, `/mnt/bay3/gom/L3_1D_snpp_v2/SSTN/`, `/srv/pgs/rois2/gom/L3_1D_snpp_v2/SSTN/` | VIIRS-SNPP night SST dailies; state in `/mnt/bay3/gom/state_snpp_v2/daily_sstn/` | new |
