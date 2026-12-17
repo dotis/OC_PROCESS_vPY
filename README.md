@@ -6,27 +6,26 @@ and VIIRS-SNPP ocean color dailies; other sensors (PACE, OLCI) come later.
 Region: Gulf of Mexico (GOM) first; further regions are added once the GOM
 products are done.
 
-Status (2026-12-16, evening):
-- MODIS-Aqua OC daily L3 (`moda/make_daily_l3.py`): full record 2002-07-04 to
-  2026-12-12 finished (8,893 files; 35 days have no data). All L2 on NASA's
-  current processing (R2022.0.3 of mid-2021+ applied 2026-12-11); 3,201
-  missing edge-of-box granules downloaded 2026-12-14 and their 2,955 days
-  rebuilt 2026-12-16 (30 days that failed on NFS I/O errors retried OK).
-- Climatologies (58 files) rebuilt and clim/anom layers added to all 8,893
-  dailies 2026-12-16 (`moda/make_climatology.py`, `moda/add_anomalies.py`).
-  Live on ERDDAP as `moda_oc_1d_gom` since 2026-12-16 (section 6e).
-- MODIS-Aqua night SST4 daily (`moda/make_daily_sst4.py`, section 3.6):
-  2025-01-01 to 2026-12-14 built, spot-tested vs legacy, live on ERDDAP
-  (`moda_sst4_1d_gom`). 2002-2024 still to build.
+Status (2026-12-17):
+- MODIS-Aqua OC daily L3 (`moda/make_daily_l3.py`): full record 2002-07-04
+  onward (35 days have no data), R2022.0 L2, updated nightly. Climatology
+  (base 2003-2022, 58 files) and clim/anom layers on every day. Live on
+  ERDDAP as `moda_oc_1d_gom` since 2026-12-16 (section 6e).
+- MODIS-Aqua night SST4 daily (`moda/make_daily_sst4.py`, section 3.6): full
+  record 2002-07-04 onward (8,903 days), updated nightly. Climatology (base
+  2003-2022) and `sst4_clim`/`sst4_anom` on every day (2026-12-17). Live on
+  ERDDAP (`moda_sst4_1d_gom`). 7 days with degenerate 1-line .x granules
+  (l2bin segfault) fixed by skipping those granules.
 - VIIRS-SNPP OC daily (`make_daily_l3.py --sensor vsnpp`, section 3.6b):
-  2025-01-01 to 2026-11-01 built and spot-tested vs legacy (NASA has no
-  VIIRS-SNPP OC after 2026-11-02).
-  2012-2024: L2 updated 2026-12-16 (2,737 outdated granules replaced,
-  1,691 missing downloaded); dailies building. Then climatology (base
-  2012-2022 proposed) + clim/anom layers, then ERDDAP (user: wait for clims).
+  2012-01-02 to 2026-11-02 (5,354 days; NASA has no VIIRS-SNPP data after
+  2026-11-02, record closed). Climatology base 2013-2025 (user: full years),
+  bands chlor_a, Kd_490, Rrs_671, par; clim/anom on every day (2026-12-17).
+  ERDDAP `vsnpp_oc_1d_gom` (sdc): dataset.xml ready, push waits on the
+  seashell folder.
 - VIIRS-SNPP night SST daily (`make_daily_sst4.py --sensor vsnpp_sstn`,
-  section 3.6c): 2025-01-01 to 2026-11-02 built (654 days) and spot-tested
-  vs legacy; live on ERDDAP (`vsnpp_sstn_1d_gom`). 2012-2024 still to build.
+  section 3.6c): 2012-01-02 to 2026-11-02 (5,260 days), climatology base
+  2013-2025 and `sst_clim`/`sst_anom` on every day (2026-12-17). Live on
+  ERDDAP (`vsnpp_sstn_1d_gom`).
 - Built newest-first: 2025-2026 SST4 and VIIRS are needed by another
   project.
 - Nightly CMR fetch + update (`moda/nightly.py`) in cron since 2026-12-16
@@ -500,15 +499,15 @@ the user removes them.
 
 | datasetID | source (local master) | seashell dir | status |
 |---|---|---|---|
-| `moda_sst4_1d_gom` | `/mnt/bay4/gom/L3_1D_moda_v2/SST4/` | `/mnt/sdb/moda_sst4_1d_gom/` | live 2026-12-15 (2025-01-01 → 2026-12-14) |
+| `moda_sst4_1d_gom` | `/mnt/bay4/gom/L3_1D_moda_v2/SST4/` | `/mnt/sdb/moda_sst4_1d_gom/` | live 2026-12-15; full record + clim/anom 2026-12-17 |
 | `moda_oc_1d_gom` | `/mnt/bay4/gom/L3_1D_moda_v2/OC/` | `/mnt/sdb/moda_oc_1d_gom/` | live 2026-12-16 (2002-07-04 → 2026-12-10; first load after restart ~7 min) |
-| `vsnpp_sstn_1d_gom` | `/mnt/bay4/gom/L3_1D_snpp_v2/SSTN/` | `/mnt/sdc/vsnpp_sstn_1d_gom/` | live 2026-12-16 (2025-01-01 → 2026-11-02) |
+| `vsnpp_sstn_1d_gom` | `/mnt/bay4/gom/L3_1D_snpp_v2/SSTN/` | `/mnt/sdc/vsnpp_sstn_1d_gom/` | live 2026-12-16; full record 2012-01-02 → 2026-11-02 + clim/anom 2026-12-17 |
 
 Disk placement on seashell (user, 2026-12-16; all three 9.1 TB disks had
 >= 7 TB free): spread new datasets so no disk takes all the load.
 - sdb: `moda_sst4_1d_gom`, `moda_oc_1d_gom`; the new MODIS 8-day sets will
   replace the legacy `moda_oc_7d_*` sets here (~490 GB freed).
-- sdc: `vsnpp_oc_1d_gom` (when finished).
+- sdc: `vsnpp_sstn_1d_gom`, `vsnpp_oc_1d_gom`.
 - sdd: new composites later; keep room for PACE AOP growth (~1 GB/file).
 
 Adding a dataset:
