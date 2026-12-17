@@ -498,9 +498,9 @@ the user removes them.
 
 | datasetID | source (local master) | seashell dir | status |
 |---|---|---|---|
-| `moda_sst4_1d_gom` | `/mnt/bay4/gom/L3_1D_moda_v2/SST4/` | `/mnt/sdb/moda_sst4_1d_gom/` | live 2026-12-15; full record + clim/anom 2026-12-17 |
+| `moda_sst4_1d_gom` | `/mnt/bay4/gom/L3_1D_moda_v2/SST4/` | `/mnt/sdb/moda_sst4_1d_gom/` | live 2026-12-15; full record + clim/anom live 2026-12-17 (values checked vs files) |
 | `moda_oc_1d_gom` | `/mnt/bay4/gom/L3_1D_moda_v2/OC/` | `/mnt/sdb/moda_oc_1d_gom/` | live 2026-12-16 (2002-07-04 → 2026-12-10; first load after restart ~7 min) |
-| `vsnpp_sstn_1d_gom` | `/mnt/bay4/gom/L3_1D_snpp_v2/SSTN/` | `/mnt/sdc/vsnpp_sstn_1d_gom/` | live 2026-12-16; full record 2012-01-02 → 2026-11-02 + clim/anom 2026-12-17 |
+| `vsnpp_sstn_1d_gom` | `/mnt/bay4/gom/L3_1D_snpp_v2/SSTN/` | `/mnt/sdc/vsnpp_sstn_1d_gom/` | live 2026-12-16; full record 2012-01-02 → 2026-11-02 + clim/anom live 2026-12-17 (values checked vs files) |
 | `vsnpp_oc_1d_gom` | `/mnt/bay4/gom/L3_1D_snpp_v2/OC/` | `/mnt/sdc/vsnpp_oc_1d_gom/` | live 2026-12-17 (2012-01-03 → 2026-11-01, 5,354 files, 119 GB, clim/anom; values checked vs files) |
 
 Disk placement on seashell (user, 2026-12-16; all three 9.1 TB disks had
