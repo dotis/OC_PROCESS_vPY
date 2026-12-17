@@ -46,7 +46,6 @@
         <att name="standard_name_vocabulary">CF Standard Name Table v70</att>
         <att name="geospatial_lat_resolution" type="double">0.010416667</att>
         <att name="geospatial_lon_resolution" type="double">0.010416667</att>
-        <!-- per-file attributes that are wrong or noisy for an aggregated dataset -->
         <att name="date">null</att>
         <att name="date_created">null</att>
         <att name="time_coverage_start">null</att>
