@@ -74,6 +74,49 @@ def has_current(path, meta):
                 getattr(ds, "anomaly_climatology_created", None) == meta["created"])
 
 
+def add_clim_anom_vars(out, vals, clim, meta, anom_comment=None):
+    """Create <b>_clim, <b>_anom (and chlor_a_anom_log) in an open output
+    Dataset. vals: band -> float64 array (NaN = missing). Shared by the
+    dailies (write_layers) and the composites (make_composite.py)."""
+    # 3 significant digits (rounding <= 0.05%): without it the dense
+    # clim layers make each daily file ~8x larger (46 vs 5 MB).
+    kw = dict(zlib=True, complevel=4, shuffle=True, fill_value=FILL,
+              significant_digits=C.ANOM_SIGNIFICANT_DIGITS)
+    src_note = f"{meta['name']} ({meta['kind']} climatology, {meta['bin']}, base {meta['base']})"
+    for b in C.CLIM_BANDS:
+        c = clim[b]
+        o = out.createVariable(f"{b}_clim", "f4", ("lat", "lon"), **kw)
+        o.long_name = f"{b} climatological mean ({meta['kind']})"
+        o.units = meta["units"][b]
+        o.source = src_note
+        o.comment = ("geometric mean" if b in C.GEOMETRIC_BANDS else "arithmetic mean") + \
+            " of per-year means over the base period; see the climatology file"
+        o[:] = np.where(np.isfinite(c), c, FILL).astype("f4")
+        with np.errstate(invalid="ignore"):
+            a = vals[b] - c
+        o = out.createVariable(f"{b}_anom", "f4", ("lat", "lon"), **kw)
+        o.long_name = f"{b} anomaly: {b} - {b}_clim"
+        o.units = meta["units"][b]
+        o.source = src_note
+        o.comment = anom_comment or (
+            "Computed wherever both values exist, including straylight "
+            "cells; screen with STRAYLIGHT_MASK." if C.HAS_STRAY
+            else "Computed wherever both values exist.")
+        o[:] = np.where(np.isfinite(a), a, FILL).astype("f4")
+        if b == "chlor_a":
+            with np.errstate(invalid="ignore", divide="ignore"):
+                al = np.log10(vals[b] / c)
+            al[~np.isfinite(al)] = np.nan
+            o = out.createVariable("chlor_a_anom_log", "f4", ("lat", "lon"), **kw)
+            o.long_name = "chlor_a log anomaly: log10(chlor_a / chlor_a_clim)"
+            o.units = "1"
+            o.source = src_note
+            o.comment = "+0.3 = twice the climatology, -0.3 = half. " + (
+                anom_comment or "Computed wherever both values exist; screen "
+                "with STRAYLIGHT_MASK.")
+            o[:] = np.where(np.isfinite(al), al, FILL).astype("f4")
+
+
 def write_layers(src_path, out_path, clim, meta):
     """Copy src -> out_path(.part) with new clim/anom layers; read-back; rename."""
     tmp = out_path + ".part"
@@ -102,41 +145,7 @@ def write_layers(src_path, out_path, clim, meta):
             v.set_auto_maskandscale(True)
         vals = {b: np.ma.filled(src[b][:].astype("f8"), np.nan) for b in C.CLIM_BANDS}
 
-        # 3 significant digits (rounding <= 0.05%): without it the dense
-        # clim layers make each daily file ~8x larger (46 vs 5 MB).
-        kw = dict(zlib=True, complevel=4, shuffle=True, fill_value=FILL,
-                  significant_digits=C.ANOM_SIGNIFICANT_DIGITS)
-        src_note = f"{meta['name']} ({meta['kind']} climatology, {meta['bin']}, base {meta['base']})"
-        for b in C.CLIM_BANDS:
-            c = clim[b]
-            o = out.createVariable(f"{b}_clim", "f4", ("lat", "lon"), **kw)
-            o.long_name = f"{b} climatological mean ({meta['kind']})"
-            o.units = meta["units"][b]
-            o.source = src_note
-            o.comment = ("geometric mean" if b in C.GEOMETRIC_BANDS else "arithmetic mean") + \
-                " of per-year means over the base period; see the climatology file"
-            o[:] = np.where(np.isfinite(c), c, FILL).astype("f4")
-            with np.errstate(invalid="ignore"):
-                a = vals[b] - c
-            o = out.createVariable(f"{b}_anom", "f4", ("lat", "lon"), **kw)
-            o.long_name = f"{b} anomaly: {b} - {b}_clim"
-            o.units = meta["units"][b]
-            o.source = src_note
-            o.comment = ("Computed wherever both values exist, including "
-                         "straylight cells; screen with STRAYLIGHT_MASK." if C.HAS_STRAY
-                         else "Computed wherever both values exist.")
-            o[:] = np.where(np.isfinite(a), a, FILL).astype("f4")
-            if b == "chlor_a":
-                with np.errstate(invalid="ignore", divide="ignore"):
-                    al = np.log10(vals[b] / c)
-                al[~np.isfinite(al)] = np.nan
-                o = out.createVariable("chlor_a_anom_log", "f4", ("lat", "lon"), **kw)
-                o.long_name = "chlor_a log anomaly: log10(chlor_a / chlor_a_clim)"
-                o.units = "1"
-                o.source = src_note
-                o.comment = ("+0.3 = twice the climatology, -0.3 = half. Computed "
-                             "wherever both values exist; screen with STRAYLIGHT_MASK.")
-                o[:] = np.where(np.isfinite(al), al, FILL).astype("f4")
+        add_clim_anom_vars(out, vals, clim, meta)
         now = dt.datetime.now(dt.timezone.utc)
         out.setncatts(dict(
             anomaly_climatology=meta["name"],
