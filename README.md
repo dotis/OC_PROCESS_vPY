@@ -20,7 +20,7 @@ Status (2026-12-17):
   2012-01-02 to 2026-11-02 (5,354 days; NASA has no VIIRS-SNPP data after
   2026-11-02, record closed). Climatology base 2013-2025 (user: full years),
   bands chlor_a, Kd_490, Rrs_671, par; clim/anom on every day (2026-12-17).
-  ERDDAP `vsnpp_oc_1d_gom` (sdc): files pushed 2026-12-17.
+  Live on ERDDAP as `vsnpp_oc_1d_gom` (sdc) since 2026-12-17.
 - VIIRS-SNPP night SST daily (`make_daily_sst4.py --sensor vsnpp_sstn`,
   section 3.6c): 2012-01-02 to 2026-11-02 (5,260 days), climatology base
   2013-2025 and `sst_clim`/`sst_anom` on every day (2026-12-17). Live on
@@ -501,7 +501,7 @@ the user removes them.
 | `moda_sst4_1d_gom` | `/mnt/bay4/gom/L3_1D_moda_v2/SST4/` | `/mnt/sdb/moda_sst4_1d_gom/` | live 2026-12-15; full record + clim/anom 2026-12-17 |
 | `moda_oc_1d_gom` | `/mnt/bay4/gom/L3_1D_moda_v2/OC/` | `/mnt/sdb/moda_oc_1d_gom/` | live 2026-12-16 (2002-07-04 → 2026-12-10; first load after restart ~7 min) |
 | `vsnpp_sstn_1d_gom` | `/mnt/bay4/gom/L3_1D_snpp_v2/SSTN/` | `/mnt/sdc/vsnpp_sstn_1d_gom/` | live 2026-12-16; full record 2012-01-02 → 2026-11-02 + clim/anom 2026-12-17 |
-| `vsnpp_oc_1d_gom` | `/mnt/bay4/gom/L3_1D_snpp_v2/OC/` | `/mnt/sdc/vsnpp_oc_1d_gom/` | pushed 2026-12-17 (2012-01-02 → 2026-11-02, 5,354 files, 119 GB, clim/anom); XML to erddap-config |
+| `vsnpp_oc_1d_gom` | `/mnt/bay4/gom/L3_1D_snpp_v2/OC/` | `/mnt/sdc/vsnpp_oc_1d_gom/` | live 2026-12-17 (2012-01-03 → 2026-11-01, 5,354 files, 119 GB, clim/anom; values checked vs files) |
 
 Disk placement on seashell (user, 2026-12-16; all three 9.1 TB disks had
 >= 7 TB free): spread new datasets so no disk takes all the load.

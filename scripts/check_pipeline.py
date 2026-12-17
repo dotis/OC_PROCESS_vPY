@@ -120,7 +120,8 @@ STREAMS = [
 ]
 
 # ERDDAP datasetIDs expected once serving is set up (extend as datasets go live)
-ERDDAP_DATASETS = ["moda_oc_1d_gom", "moda_sst4_1d_gom", "vsnpp_sstn_1d_gom"]
+ERDDAP_DATASETS = ["moda_oc_1d_gom", "moda_sst4_1d_gom", "vsnpp_sstn_1d_gom",
+                   "vsnpp_oc_1d_gom"]
 
 # Status semantics (user):
 #   green  = healthy
