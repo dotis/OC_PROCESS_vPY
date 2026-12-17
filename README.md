@@ -511,23 +511,53 @@ Disk placement on seashell (user, 2026-12-16; all three 9.1 TB disks had
 - sdd: new composites later; keep room for PACE AOP growth (~1 GB/file).
 
 Adding a dataset:
-1. Files: `erddap/push_seashell.sh` (add a `push <local> <remote>` line)
-   rsyncs from bay4 (`-u -d`, no delete). The remote folder must exist and be
-   owned by dotis: the disk roots `/mnt/sd[bcd]` are root-owned, so create it
-   with `sudo mkdir` + `sudo chown dotis:imars-common` on seashell.
-2. XML: write `erddap/<datasetID>.xml` here (copy of record) and add it to
+1. Remote folder (on seashell; the disk roots `/mnt/sd[bcd]` are root-owned):
+   ```
+   sudo mkdir /mnt/sdX/<datasetID>
+   sudo chown dotis:imars-common /mnt/sdX/<datasetID>
+   ```
+2. Files: add a `push <local> <remote>` line to `erddap/push_seashell.sh`
+   (rsync from the bay4 master, `-u -d`, no delete; run nightly by
+   `moda/nightly.py`). Push the full set once by hand before step 3.
+3. XML: write `erddap/<datasetID>.xml` here (copy of record) and add it to
    https://github.com/USF-IMARS/erddap-config as
-   `datasets/<datasetID>/dataset.xml` + `README.md` (the user commits there;
-   this machine's GitHub key is a deploy key for this repo only). CI rebuilds
-   `datasets.xml` on main; seashell's root cron pulls main every 30 min.
-3. **Restart the container**: `sudo docker restart erddap` on seashell (fixes: `erddap/ERDDAP_restart_fix.md`).
-   docker-compose mounts `datasets.xml` as a single file, so after a git pull
-   the container still reads the old copy (2026-12-15: host had the SST4
-   entry, container did not). Lasting fix (not applied yet): mount the
-   folder instead, or restart from the pull cron when `datasets.xml` changes.
-4. Check https://erddap.marine.usf.edu/erddap/status.html. A brand-new
-   dataset is listed as failed on the first pass after a restart ("deferring
-   loading ... fileTable.nRows=0"); it loads on the second pass.
+   `datasets/<datasetID>/dataset.xml` (+ `README.md`). The user commits there:
+   this machine's GitHub key is a deploy key for this repo only. A GitHub
+   Action rebuilds `datasets.xml` on every push to main.
+   (2026-12-17: GitHub refused one edit/upload of `vsnpp_sstn_1d_gom` until a
+   comment line was removed; if that happens, check the file itself.)
+4. Pull on seashell (root's cron also pulls main every 30 min):
+   ```
+   sudo git -C /root/docker_volumes/erddap-config pull
+   ```
+   No restart needed: the container mounts the config folder (fixed
+   2026-12-16, `erddap/ERDDAP_restart_fix.md`). ERDDAP finds a new dataset
+   at its next major LoadDatasets (about every 15 min). The first load of a
+   big dataset takes several minutes (5,400 files: ~4 min).
+5. Check https://erddap.marine.usf.edu/erddap/status.html, compare a
+   subset with the local files, and add the datasetID to `ERDDAP_DATASETS`
+   in `scripts/check_pipeline.py` (status email).
+
+Changing a dataset (edited `dataset.xml`: new variables, attributes,
+palettes): steps 3-4, then flag it, because ERDDAP reloads an already
+loaded dataset only every `reloadEveryNMinutes` (1440 = daily) or on a
+restart:
+```
+sudo docker exec erddap touch /erddapData/flag/<datasetID>
+```
+ERDDAP polls the flag folder, reloads that dataset within seconds (re-reads
+its definition and re-scans its files), and deletes the flag. Several IDs
+can go in one `touch`. If ERDDAP seems stuck on an old file list, the hard
+flag also discards its cached file table:
+```
+sudo docker exec erddap touch /erddapData/hardFlag/<datasetID>
+```
+Not needed for new daily files: the nightly push is picked up on the next
+request (`updateEveryNMillis` 10000).
+
+If files change layout (e.g. clim/anom variables added): push all files
+first (the old XML keeps working with the extra variables), then change the
+XML and flag, so the dataset never mixes layouts.
 
 Notes:
 - The daily files have no time dimension: ERDDAP builds the time axis from
