@@ -94,19 +94,21 @@ def in_box(ds):
 
 
 def check_inputs(files):
-    """(night/mixed readable in-box files, bad files, n left out as daytime
-    or outside the box)."""
+    """(night/mixed readable in-box files, bad files, n left out as daytime,
+    outside the box, or degenerate). Degenerate = a 1-line (or 1-pixel)
+    OBPG-cut .x subset: l2bin segfaults (rc=-11) on these; they hold at most
+    a few pixels (2003-2020, 7 MODIS SST4 days found 2026-12-17)."""
     good, bad, nskip = [], [], 0
     for f in files:
         try:
             with Dataset(f) as ds:
-                ds["geophysical_data"][PROD].shape
+                shape = ds["geophysical_data"][PROD].shape
                 dn = ds.getncattr("day_night_flag") if "day_night_flag" in ds.ncattrs() else "?"
                 inside = in_box(ds)
         except Exception:  # noqa: BLE001
             bad.append(f"{os.path.basename(f)}:{os.path.getsize(f)}")
             continue
-        if dn == "Day" or not inside:
+        if dn == "Day" or not inside or min(shape) < 2:
             nskip += 1
         else:
             good.append(f)
