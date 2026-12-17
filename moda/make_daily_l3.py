@@ -2,7 +2,7 @@
 """
 make_daily_l3.py - Stage 2: GOM daily L3 ocean color (new scheme),
 MODIS-Aqua (default) or VIIRS-SNPP (--sensor vsnpp; config.OC_DAILY).
-VIIRS: one "main" pass (chlor_a Kd_490 Rrs_671 par), no nflh/ABI.
+VIIRS: "main" pass (chlor_a Kd_490 Rrs_671 par) + "par" pass, no nflh/ABI.
 
 Per UTC day:
   1. inputs   one L2 OC file per granule (final > OBPG-cut .x > NRT) from
@@ -13,6 +13,10 @@ Per UTC day:
               l2bin drops pixels from every product of a pass when some are
               invalid: "main" = chlor_a Kd_490 Rrs_667 par; "flh" = nflh +
               Rrs_547 (Rrs_547 only feeds ABI).
+     "par" = par alone with NASA's L3 PAR mask (LAND,NAVFAIL,FILTER,
+              HIGLINT; no CLDICE): all-sky PAR, which is what the file keeps
+              (user 2026-12-17, for NPP; "main" still bins par so the other
+              bands keep the same pixel set).
   3. stray    chlor_a again with STRAYLIGHT added to the mask.
               STRAYLIGHT_MASK: 0 clean (same value), 1 mixed (value differs),
               2 straylight only (no clean value), -1 no data.
@@ -184,6 +188,8 @@ def write_daily(path, l3ms, stray, abi, ymd, inputs):
             s.set_auto_maskandscale(False)
             o.set_auto_maskandscale(False)
             o[:] = s[:]                      # copy packed values unchanged
+            if p == "par" and "par" in srcs:
+                o.comment = C.PAR_COMMENT
         if P["abi"]:
             a = out.createVariable("ABI", "f4", ("lat", "lon"), zlib=True,
                                    complevel=4, shuffle=True, fill_value=np.float32(-32767.0))
@@ -216,6 +222,7 @@ def write_daily(path, l3ms, stray, abi, ymd, inputs):
             time_coverage_start=day.strftime("%Y-%m-%dT00:00:00Z"),
             time_coverage_end=day.strftime("%Y-%m-%dT23:59:59Z"),
             l2bin_flaguse=C.FLAGUSE,
+            l2bin_flaguse_par=C.PAR_FLAGUSE,
             l2bin_area_weighting=np.int32(P["area_weighting"]),
             l2bin_pass_groups="; ".join(f"{t}: {','.join(v)}"
                                         for t, v in P["bin_groups"].items()),
@@ -341,6 +348,12 @@ def build_day(ymd, force=False):
                                           P["bin_groups"]["flh"])
             except EmptyDay:
                 l3ms["flh"] = None
+        if "par" in P["bin_groups"]:          # all-sky PAR (C.PAR_FLAGUSE)
+            try:
+                l3ms["par"] = bin_and_map(flist, work, "par", C.PAR_FLAGUSE,
+                                          P["bin_groups"]["par"])
+            except EmptyDay:
+                l3ms["par"] = None
         try:
             strayl3m = bin_and_map(flist, work, "stray", C.FLAGUSE + ",STRAYLIGHT",
                                    [C.STRAY_PRODUCT])

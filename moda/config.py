@@ -94,8 +94,19 @@ PRODUCTS = ["chlor_a", "Kd_490", "Rrs_667", "nflh", "par"]
 # l2bin drops a pixel from ALL products of a pass when some products are
 # invalid (tested 2012-06-14: chlor_a binned with nflh/Rrs_547 lost 0.8% of
 # cells). So nflh + Rrs_547 (Rrs_547 only feeds ABI) get their own pass.
+# par also gets its own pass with NASA's L3 PAR mask (no CLDICE): PAR is
+# valid under cloud, and the NPP work needs all-sky daily PAR (user
+# 2026-12-17). "main" still bins par (unchanged, so chlor_a/Kd/Rrs keep the
+# validated pixel set) but the file's par comes from the "par" pass (later
+# groups win in write_daily).
+PAR_FLAGUSE = "LAND,NAVFAIL,FILTER,HIGLINT"          # = NASA L3m PAR l2_flag_names
+PAR_COMMENT = (
+    "All-sky daily PAR: binned in its own l2bin pass with flaguse="
+    + PAR_FLAGUSE + " (as NASA's L3 PAR), so cloudy pixels are included. "
+    "Other bands use flaguse=" + FLAGUSE + " (clear sky only).")
 BIN_GROUPS = {"main": ["chlor_a", "Kd_490", "Rrs_667", "par"],
-              "flh": ["nflh", "Rrs_547"]}
+              "flh": ["nflh", "Rrs_547"],
+              "par": ["par"]}
 STRAY_PRODUCT = "chlor_a"                            # 3rd pass, +STRAYLIGHT
 # STRAYLIGHT_MASK levels (user, 2026-12-07)
 STRAY_CLEAN, STRAY_MIXED, STRAY_ONLY, STRAY_NODATA = 0, 1, 2, -1
@@ -118,7 +129,8 @@ STRAY_METHOD = (
 STRAY_USE = (
     "Product bands in daily files keep straylight-affected data. Derived "
     "products (8-day/monthly composites, climatologies, anomalies, location "
-    "time series) exclude level 2 by default; level 1 is kept unless stated "
+    "time series) exclude level 2 by default (except par, which straylight "
+    "does not affect); level 1 is kept unless stated "
     "otherwise in the derived product's metadata.")
 
 PIPELINE_VERSION = "moda_v2 2026-12"
@@ -139,7 +151,8 @@ OC_DAILY = {
     "vsnpp": dict(name="VIIRS-SNPP", prefix="SNPP_VIIRS", letter="V",
                   l2_dirs=[f"{SENSORS['vsnpp']['local_root']}/{k}"
                            for k in SENSORS["vsnpp"]["shared"]],
-                  bin_groups={"main": VSNPP_BANDS}, products=VSNPP_BANDS,
+                  bin_groups={"main": VSNPP_BANDS, "par": ["par"]},
+                  products=VSNPP_BANDS,
                   # aw=2 (user 2026-12-15): aw=3 took 854 s vs 25 s per pass
                   # (750-m pixels); chlor_a median diff 0.12%, Kd/par 0%, same
                   # coverage. MODIS OC keeps aw=3.
@@ -215,7 +228,16 @@ CLIM_BANDS = ["chlor_a", "Kd_490", "Rrs_667", "nflh", "par", "ABI"]
 GEOMETRIC_BANDS = ["chlor_a", "Kd_490"]  # means in log10 space everywhere (user 2026-12-15)
 CLIM_MIN_YEARS = 3       # clim mean set to fill where fewer years had data
 CLIM_EXCLUDE_STRAY = [STRAY_ONLY]        # straylight level 2 not used
-CLIM_VERSION = "clim_v1"                 # bump when the method changes
+# ...except for these bands: straylight affects water-leaving radiance, not
+# PAR, and NASA does not screen PAR for it (8-day test vs NASA 2026-12-17:
+# dropping level 2 put all-sky PAR 2-3% low and lowered r; keeping it, 0-0.6%).
+STRAY_EXEMPT_BANDS = ["par"]
+STRAY_RULE = ("Daily values in STRAYLIGHT_MASK level 2 (straylight only) "
+              "cells excluded, except for " + ", ".join(STRAY_EXEMPT_BANDS) +
+              " (not affected by straylight; NASA does not screen it); "
+              "level 1 (mixed) included.")
+CLIM_VERSION = "clim_v2"                 # bump when the method changes
+                                         # v2: all-sky par, par not straylight-screened
 ANOM_SIGNIFICANT_DIGITS = 3   # *_clim/*_anom layers in L3 files (size; <=0.05% rounding)
 MASTER_CLIM_DIR = f"{MASTER_ROOT}/L3_CLIM_moda_v2/OC"   # local master
 FAST_CLIM_DIR = f"{FAST_ROOT}/L3_CLIM_moda_v2/OC"       # SSD working copy

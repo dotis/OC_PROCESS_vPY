@@ -11,7 +11,8 @@ Method (README 3.5; user 2026-12-17):
     the others. Each day counts once, however many granules it had.
   * Straylight: daily values in STRAYLIGHT_MASK level 2 cells (straylight
     only) are not used (config.CLIM_EXCLUDE_STRAY, the rule for all derived
-    products); level 1 (mixed) is used. SST has no mask.
+    products); level 1 (mixed) is used. par is not screened
+    (config.STRAY_EXEMPT_BANDS). SST has no mask.
   * Layers per band <b>: <b> (the composite mean), <b>_ndays (number of
     daily values used), <b>_clim / <b>_anom (and chlor_a_anom_log) from the
     matching climatology: 8-day bin for 8D, month for MO.
@@ -135,7 +136,7 @@ def build(w0, w1, kind, idx, period, outdir, force, clim_dir=None):
                     else np.ones(shape, bool))
             for b in C.CLIM_BANDS:
                 v = ds[b][:].astype("f8").filled(np.nan)
-                ok = keep & np.isfinite(v)
+                ok = (True if b in C.STRAY_EXEMPT_BANDS else keep) & np.isfinite(v)
                 if b in C.GEOMETRIC_BANDS:
                     ok &= v > 0
                     with np.errstate(divide="ignore", invalid="ignore"):
@@ -183,7 +184,7 @@ def build(w0, w1, kind, idx, period, outdir, force, clim_dir=None):
         add_clim_anom_vars(ds, vals, clim, meta,
                            anom_comment="Computed wherever both values exist "
                            "(straylight level 2 already excluded from the "
-                           "composite)." if C.HAS_STRAY else None)
+                           "composite, except par)." if C.HAS_STRAY else None)
         now = dt.datetime.now(dt.timezone.utc)
         ds.setncatts(dict(
             title=f"{C.SENSOR_NAME} {C.REGION} {C.PRODUCT_DESC}, "
@@ -199,8 +200,7 @@ def build(w0, w1, kind, idx, period, outdir, force, clim_dir=None):
                     "counted once. Geometric means (log10 space) for "
                     f"{', '.join(b for b in C.GEOMETRIC_BANDS if b in C.CLIM_BANDS) or 'none'}; "
                     "arithmetic for the others."),
-            straylight=("Daily values in STRAYLIGHT_MASK level 2 (straylight only) "
-                        "cells excluded; level 1 (mixed) included." if C.HAS_STRAY
+            straylight=(C.STRAY_RULE if C.HAS_STRAY
                         else "not applicable (no straylight mask for SST)"),
             windows=("8-day: fixed day-of-year periods 1-8, 9-16, ..., 361-366 "
                      "(NASA 8-day periods)" if period == "8D" else "calendar month"),

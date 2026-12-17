@@ -11,7 +11,8 @@ Method (README 3.5 and 6b; settings in config.py):
     the rest). Then the climatology is the mean of those yearly means, so
     every year counts equally regardless of how many clear days it had.
   * Daily values in straylight level 2 cells (STRAYLIGHT_MASK == 2,
-    straylight only) are not used. Level 1 (mixed) is used.
+    straylight only) are not used, except for par
+    (config.STRAY_EXEMPT_BANDS). Level 1 (mixed) is used.
   * Where fewer than CLIM_MIN_YEARS years have data the mean is _FillValue
     (the year count is still stored).
 
@@ -117,7 +118,7 @@ def build_bin(kind, idx, outdir, force):
                 yn = {b: np.zeros(shape, "i2") for b in C.CLIM_BANDS}
             keep = ~np.isin(stray, C.CLIM_EXCLUDE_STRAY)
             for b, v in bands.items():
-                ok = keep & np.isfinite(v)
+                ok = (True if b in C.STRAY_EXEMPT_BANDS else keep) & np.isfinite(v)
                 if b in C.GEOMETRIC_BANDS:
                     ok &= v > 0
                     with np.errstate(divide="ignore", invalid="ignore"):
@@ -205,8 +206,7 @@ def build_bin(kind, idx, outdir, force):
                     f"{', '.join(C.GEOMETRIC_BANDS)}; arithmetic for the others. "
                     f"Mean set to _FillValue where fewer than {C.CLIM_MIN_YEARS} "
                     "years had data."),
-            straylight=("Daily values in STRAYLIGHT_MASK level 2 (straylight only) "
-                        "cells excluded; level 1 (mixed) included." if C.HAS_STRAY
+            straylight=(C.STRAY_RULE if C.HAS_STRAY
                         else "not applicable (no straylight mask for SST)"),
             eight_day_bins=("fixed day-of-year bins 1-8, 9-16, ..., 361-366 (the "
                             "standard NASA 8-day periods; the last has 5-6 days)"),
