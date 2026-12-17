@@ -38,6 +38,8 @@ Usage:
   python3 moda/make_daily_l3.py --dates 2025-06-05
   python3 moda/make_daily_l3.py --start 2002-07-04 --end 2026-12-06 \
       --workers 12 --newest-first
+  python3 moda/make_daily_l3.py --start 2002-07-04 --end 2026-12-16 \
+      --workers 20 --par-only      # one-off: all-sky par into existing files
 """
 import argparse
 import concurrent.futures as cf
@@ -117,12 +119,12 @@ class EmptyDay(Exception):
     pass
 
 
-def bin_and_map(flist, work, tag, flaguse, prods):
+def bin_and_map(flist, work, tag, flaguse, prods, aw=None):
     l3b, l3m = f"{work}/{tag}_l3b.nc", f"{work}/{tag}_l3m.nc"
     with open(f"{work}/{tag}_l2bin.par", "w") as f:
         f.write(f"ifile={flist}\nofile={l3b}\nresolution=1\n"
                 f"l3bprod={','.join(prods)}\nflaguse={flaguse}\n"
-                f"area_weighting={P['area_weighting']}\nprodtype=regional\n"
+                f"area_weighting={aw or P['area_weighting']}\nprodtype=regional\n"
                 f"latnorth={C.BOX['north']}\nlatsouth={C.BOX['south']}\n"
                 f"loneast={C.BOX['east']}\nlonwest={C.BOX['west']}\n")
     rc, out = ocssw("l2bin", f"{tag}_l2bin.par", work)
@@ -351,7 +353,8 @@ def build_day(ymd, force=False):
         if "par" in P["bin_groups"]:          # all-sky PAR (C.PAR_FLAGUSE)
             try:
                 l3ms["par"] = bin_and_map(flist, work, "par", C.PAR_FLAGUSE,
-                                          P["bin_groups"]["par"])
+                                          P["bin_groups"]["par"],
+                                          aw=P.get("par_area_weighting"))
             except EmptyDay:
                 l3ms["par"] = None
         try:
@@ -395,6 +398,8 @@ def build_day(ymd, force=False):
                   n_stray_mixed=int((stray == C.STRAY_MIXED).sum()),
                   n_stray_only=int((stray == C.STRAY_ONLY).sum()),
                   empty_passes=[t for t, f in l3ms.items() if f is None])
+        if "par" in P["bin_groups"]:
+            st["par_pass"] = C.PAR_FLAGUSE
     except EmptyDay as e:
         st.update(status="empty", note=str(e))
     except Exception as e:  # noqa: BLE001 - recorded, retried next run
@@ -413,6 +418,109 @@ def build_day(ymd, force=False):
     return st
 
 
+# ---------------------------------------------------------------- PAR-only update
+def write_par_update(src_path, out_path, par_l3m):
+    """Fresh copy of a daily file with par replaced by the all-sky pass
+    (packed values copied unchanged); everything else copied as stored.
+    par_l3m None = the par pass was empty: par written as all fill."""
+    tmp = out_path + ".part"
+    if os.path.exists(tmp):
+        os.remove(tmp)
+    with Dataset(src_path) as src, Dataset(tmp, "w", format="NETCDF4") as out:
+        new = Dataset(par_l3m) if par_l3m else None
+        for name, dim in src.dimensions.items():
+            out.createDimension(name, len(dim))
+        for name, v in src.variables.items():
+            att = {k: v.getncattr(k) for k in v.ncattrs()}
+            fill = att.pop("_FillValue", None)
+            o = out.createVariable(name, v.dtype, v.dimensions, zlib=True,
+                                   complevel=4, shuffle=True, fill_value=fill)
+            v.set_auto_maskandscale(False)
+            o.set_auto_maskandscale(False)
+            if name != "par":
+                o.setncatts(att)
+                o[:] = v[:]
+                continue
+            att["comment"] = C.PAR_COMMENT
+            o.setncatts(att)
+            if new is None:
+                o[:] = fill
+                continue
+            n = new["par"]
+            for k in ("scale_factor", "add_offset", "_FillValue"):
+                if not np.array_equal(n.getncattr(k), v.getncattr(k)):
+                    raise RuntimeError(f"par packing differs ({k})")
+            if (len(new.dimensions["lat"]), len(new.dimensions["lon"])) != v.shape:
+                raise RuntimeError("par pass grid differs")
+            n.set_auto_maskandscale(False)
+            o[:] = n[:]
+        g = {k: src.getncattr(k) for k in src.ncattrs()}
+        g.update(l2bin_flaguse_par=C.PAR_FLAGUSE,
+                 l2bin_pass_groups="; ".join(
+                     f"{t}: {','.join(v)}" for t, v in P["bin_groups"].items()),
+                 par_updated=dt.datetime.utcnow().strftime("%Y-%m-%dT%H:%M:%SZ"),
+                 par_updated_note=(
+                     "par replaced by the all-sky pass (make_daily_l3.py "
+                     "--par-only); other bands unchanged. par_clim/par_anom "
+                     "are recomputed by add_anomalies.py."))
+        out.setncatts(g)
+        if new is not None:
+            new.close()
+    with Dataset(tmp) as ds:                       # read-back check
+        for name in ds.variables:
+            ds[name][(0,) * ds[name].ndim]
+    os.replace(tmp, out_path)
+
+
+def patch_par(ymd, force=False):
+    """Re-bin par only (C.PAR_FLAGUSE) and update an existing daily file.
+    Only for days built OK from the same inputs; others need a normal build."""
+    t0 = time.time()
+    name = out_name(ymd)
+    fast = f"{P['fast']}/{name}"
+    try:
+        with open(state_path(ymd)) as f:
+            st = json.load(f)
+    except (OSError, ValueError):
+        return dict(date=ymd, status="skip", reason="no-state")
+    if st.get("status") != "ok" or not os.path.exists(fast):
+        return dict(date=ymd, status="skip", reason=f"status-{st.get('status')}")
+    if st.get("par_pass") == C.PAR_FLAGUSE and not force:
+        return dict(date=ymd, status="skip", reason="par-current")
+    inputs, bad = check_inputs(day_inputs(ymd))
+    if [os.path.basename(f) for f in inputs] != st.get("inputs"):
+        return dict(date=ymd, status="skip", reason="inputs-changed (needs full build)")
+    work = f"{C.SCRATCH_ROOT}/par_{P['letter']}{ymd}_{os.getpid()}"
+    C.safe_rmtree(work)
+    os.makedirs(work)
+    res = dict(date=ymd)
+    try:
+        flist = f"{work}/flist.txt"
+        with open(flist, "w") as f:
+            f.write("\n".join(inputs) + "\n")
+        try:
+            l3m = bin_and_map(flist, work, "par", C.PAR_FLAGUSE, ["par"],
+                              aw=P.get("par_area_weighting"))
+        except EmptyDay:
+            l3m = None
+        write_par_update(fast, fast, l3m)          # fast.part -> rename (src closed first)
+        copy_atomic(fast, f"{P['master']}/{name}")
+        st["published"] = publish(fast, name)
+        st.update(par_pass=C.PAR_FLAGUSE, par_empty=l3m is None,
+                  par_updated=dt.datetime.utcnow().strftime("%Y-%m-%dT%H:%M:%SZ"))
+        tmp = state_path(ymd) + ".part"
+        with open(tmp, "w") as f:
+            json.dump(st, f, indent=1)
+        os.replace(tmp, state_path(ymd))
+        res.update(status="ok", published=st["published"])
+    except Exception as e:  # noqa: BLE001 - day left as it was
+        res.update(status="failed", error=str(e)[-2000:])
+    finally:
+        C.safe_rmtree(work)
+    res["seconds"] = round(time.time() - t0, 1)
+    return res
+
+
 # ---------------------------------------------------------------- main
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__,
@@ -424,6 +532,8 @@ def main(argv=None):
     ap.add_argument("--newest-first", action="store_true")
     ap.add_argument("--force", action="store_true", help="rebuild even if unchanged")
     ap.add_argument("--sensor", default="moda", choices=sorted(C.OC_DAILY))
+    ap.add_argument("--par-only", action="store_true",
+                    help="re-bin par only (all-sky) into existing daily files")
     args = ap.parse_args(argv)
 
     configure(args.sensor)
@@ -458,13 +568,17 @@ def main(argv=None):
 
     counts = {}
     with cf.ProcessPoolExecutor(max_workers=args.workers) as pool:
-        futs = {pool.submit(build_day, d, args.force): d for d in days}
+        fn = patch_par if args.par_only else build_day
+        futs = {pool.submit(fn, d, args.force): d for d in days}
         for fut in cf.as_completed(futs):
             try:
                 st = fut.result()
             except Exception as e:  # noqa: BLE001
                 st = dict(date=futs[fut], status="failed", error=str(e))
             counts[st["status"]] = counts.get(st["status"], 0) + 1
+            if st["status"] == "skip" and args.par_only and st.get("reason") not in (
+                    "par-current", "no-state", "status-empty"):
+                log.info("%s skip %s", st["date"], st["reason"])
             if st["status"] != "skip":
                 log.info("%s %s %s", st["date"], st["status"],
                          {k: st[k] for k in ("reason", "n_valid_chl", "n_stray_mixed", "n_stray_only",
