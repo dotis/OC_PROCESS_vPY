@@ -31,4 +31,5 @@ push() {   # push <local dir> <remote dir>
 push /mnt/bay4/gom/L3_1D_moda_v2/SST4 /mnt/sdb/moda_sst4_1d_gom || rc_all=$?
 push /mnt/bay4/gom/L3_1D_moda_v2/OC   /mnt/sdb/moda_oc_1d_gom   || rc_all=$?
 push /mnt/bay4/gom/L3_1D_snpp_v2/SSTN /mnt/sdc/vsnpp_sstn_1d_gom || rc_all=$?
+push /mnt/bay4/gom/L3_1D_snpp_v2/OC   /mnt/sdc/vsnpp_oc_1d_gom   || rc_all=$?
 exit $rc_all
