@@ -104,6 +104,16 @@ def is_current(out, inputs):
     return all(os.path.getmtime(p) <= t for p in inputs)
 
 
+def anom_comment_comp(b):
+    if not C.HAS_STRAY:
+        return "Computed wherever both values exist."
+    if b in C.STRAY_EXEMPT_BANDS:
+        return ("Computed wherever both values exist (par is not affected by "
+                "straylight; no straylight screening).")
+    return ("Computed wherever both values exist (straylight level 2 already "
+            "excluded from the composite).")
+
+
 # ---------------------------------------------------------------- build
 def build(w0, w1, kind, idx, period, outdir, force, clim_dir=None):
     t0 = time.time()
@@ -181,10 +191,7 @@ def build(w0, w1, kind, idx, period, outdir, force, clim_dir=None):
             v = ds.createVariable(f"{b}_ndays", "i1", ("lat", "lon"), **kw)
             v.long_name = f"{b}: number of daily values used"
             v[:] = n[b].astype("i1")
-        add_clim_anom_vars(ds, vals, clim, meta,
-                           anom_comment="Computed wherever both values exist "
-                           "(straylight level 2 already excluded from the "
-                           "composite, except par)." if C.HAS_STRAY else None)
+        add_clim_anom_vars(ds, vals, clim, meta, anom_comment=anom_comment_comp)
         now = dt.datetime.now(dt.timezone.utc)
         ds.setncatts(dict(
             title=f"{C.SENSOR_NAME} {C.REGION} {C.PRODUCT_DESC}, "

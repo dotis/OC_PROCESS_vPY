@@ -74,10 +74,21 @@ def has_current(path, meta):
                 getattr(ds, "anomaly_climatology_created", None) == meta["created"])
 
 
-def add_clim_anom_vars(out, vals, clim, meta, anom_comment=None):
+def anom_comment_daily(b):
+    if not C.HAS_STRAY:
+        return "Computed wherever both values exist."
+    if b in C.STRAY_EXEMPT_BANDS:
+        return ("Computed wherever both values exist; no straylight screening "
+                "needed (par is not affected by straylight).")
+    return ("Computed wherever both values exist, including straylight cells; "
+            "screen with STRAYLIGHT_MASK.")
+
+
+def add_clim_anom_vars(out, vals, clim, meta, anom_comment=anom_comment_daily):
     """Create <b>_clim, <b>_anom (and chlor_a_anom_log) in an open output
-    Dataset. vals: band -> float64 array (NaN = missing). Shared by the
-    dailies (write_layers) and the composites (make_composite.py)."""
+    Dataset. vals: band -> float64 array (NaN = missing). anom_comment:
+    band -> comment text. Shared by the dailies (write_layers) and the
+    composites (make_composite.py)."""
     # 3 significant digits (rounding <= 0.05%): without it the dense
     # clim layers make each daily file ~8x larger (46 vs 5 MB).
     kw = dict(zlib=True, complevel=4, shuffle=True, fill_value=FILL,
@@ -98,10 +109,7 @@ def add_clim_anom_vars(out, vals, clim, meta, anom_comment=None):
         o.long_name = f"{b} anomaly: {b} - {b}_clim"
         o.units = meta["units"][b]
         o.source = src_note
-        o.comment = anom_comment or (
-            "Computed wherever both values exist, including straylight "
-            "cells; screen with STRAYLIGHT_MASK." if C.HAS_STRAY
-            else "Computed wherever both values exist.")
+        o.comment = anom_comment(b)
         o[:] = np.where(np.isfinite(a), a, FILL).astype("f4")
         if b == "chlor_a":
             with np.errstate(invalid="ignore", divide="ignore"):
@@ -111,9 +119,7 @@ def add_clim_anom_vars(out, vals, clim, meta, anom_comment=None):
             o.long_name = "chlor_a log anomaly: log10(chlor_a / chlor_a_clim)"
             o.units = "1"
             o.source = src_note
-            o.comment = "+0.3 = twice the climatology, -0.3 = half. " + (
-                anom_comment or "Computed wherever both values exist; screen "
-                "with STRAYLIGHT_MASK.")
+            o.comment = "+0.3 = twice the climatology, -0.3 = half. " + anom_comment(b)
             o[:] = np.where(np.isfinite(al), al, FILL).astype("f4")
 
 

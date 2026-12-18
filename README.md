@@ -541,25 +541,39 @@ file of a dataset has them, together with the updated dataset XML.
   the finals windows (windows whose dailies are unchanged are skipped in
   ~1 s). VIIRS composites are one-time builds (record closed).
 
-Spot check (`pilot/compare_composites.py`, 8 windows per sensor across the
-record; output `/mnt/bay3/gom/PILOT_moda_v2/composite_compare/`), our 1-km
-composite averaged to NASA's 4-km cells vs NASA 8D L3m (medians):
+Spot check vs NASA (`pilot/compare_composites.py`, 2026-12-18): the
+production composites, 8 windows per sensor and period spread over the
+record, our 1-km values averaged to NASA's 4-km cells vs NASA 8D and MO
+L3m (medians over windows; output
+`/mnt/bay3/gom/PILOT_moda_v2/composite_compare/<sensor>/prod_<8D|MO>/`):
 
-| | chlor_a | Kd_490 | red Rrs | nflh | par (all-sky) | SST |
+| | chlor_a | Kd_490 | red Rrs | nflh | par (all-sky) | SST (°C) |
 |---|---|---|---|---|---|---|
-| MODIS vs NASA | ×0.994, r 0.993 | ×0.998 | −0.8% | +4.5% (to +17%), r 0.89 | −0.04 to −0.6%, r 0.92–0.97 | SST4 −0.05 °C, SD 0.13 |
-| VIIRS vs NASA | ×0.998, r 0.992 | ×1.000 | −0.3% | – | −0.2 to +0.2%, r 0.96–0.99 | −0.02 °C, SD 0.15 |
-| MODIS vs legacy 7D | ×1.002, r 0.994 | ×1.000 | −0.8% | ABI +4% | – | – |
+| MODIS 8D | ×0.995, r ≥0.989 | ×1.000 | −0.8% | +4% (to +13%), r 0.78–0.90 | −0.2% | SST4 −0.05, SD 0.09–0.14 |
+| MODIS MO | ×0.975, r ≥0.987 | ×0.993 | −1.7% | +16% (to +28%), r 0.83–0.91 | −0.4% | SST4 −0.10, SD 0.07–0.19 |
+| VIIRS 8D | ×0.997, r ≥0.987 | ×0.998 | −1.3% | – | 0.0% | −0.03, SD 0.12–0.19 |
+| VIIRS MO | ×0.981, r ≥0.989 | ×0.994 | −2.3% | – | +0.2% | −0.07, SD 0.12–0.16 |
 
-Coverage vs NASA ~0.97–1.0. Legacy 7-day files are medians over
-Monday–Sunday weeks; our composite was rebuilt for the same dates.
-Remaining differences are scattered along cloud edges and coasts.
+Coverage vs NASA 0.97–1.0 (SST 0.93–0.98). NASA has no MODIS L3m for
+October 2026 (yet). The monthly chlor_a gap comes from the method: NASA
+bins the linear values (arithmetic), we take geometric means (stated in
+each variable's `method` attribute; kept by decision 2026-12-18). An
+arithmetic mean of our dailies gives ×0.988 (June 2024) and ×1.002
+(January 2018) instead of ×0.963 and ×0.986. The gap is larger for months
+than for 8 days because a month has more day-to-day variation. nflh is
+higher than NASA's as in the dailies; the gap grows with the window.
+
+Earlier check vs the legacy 7-day files (test builds for the same
+Monday–Sunday weeks; legacy = medians): MODIS chlor_a ×1.002, r 0.994;
+Kd_490 ×1.000; Rrs_667 −0.8%; ABI +4%. Remaining differences are
+scattered along cloud edges and coasts.
 
 ```bash
 /usr/bin/python3 moda/make_composite.py --sensor moda --period 8D --start 2002-07-04 --workers 16
 /usr/bin/python3 moda/make_composite.py --sensor vsnpp_sstn --period MO --start 2012-01-02 --end 2026-11-02 --workers 16
 /usr/bin/python3 moda/make_composite.py --sensor moda --window 2024-06-03 2024-06-09 --out DIR   # any window, test
-/usr/bin/python3 pilot/compare_composites.py --sensor moda --nasa 2024-06-01 --legacy 2024-06-03
+/usr/bin/python3 pilot/compare_composites.py --sensor moda --period MO --nasa 2024-06-10 --name prod_MO
+/usr/bin/python3 pilot/compare_composites.py --sensor moda --legacy 2024-06-03
 ```
 
 ---

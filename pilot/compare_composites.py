@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 """
 compare_composites.py - Spot-check the new composites (moda/make_composite.py)
-against NASA OB.DAAC 8-day L3m (4 km) and the legacy IMaRS 7-day files.
+against NASA OB.DAAC 8-day and monthly L3m (4 km; production files) and the legacy IMaRS 7-day files.
 
-NASA    <SENSOR>.<start>_<end>.L3m.8D.<SUITE>.<band>.4km.nc (CMR + ~/.netrc;
-        cached). Same 8-day windows as ours (fixed DOY periods). Our 1-km
+NASA    <SENSOR>.<start>_<end>.L3m.<8D|MO>.<SUITE>.<band>.4km.nc (CMR + ~/.netrc;
+        cached). Same windows as ours (fixed DOY 8-day periods, calendar months).
+        The production composites (SSD working copy) are read. Our 1-km
         composite is aggregated to NASA's 4-km cells (each 4-km cell = 4x4 of
         our 1/96-deg cells; geometric mean for chlor_a/Kd_490, arithmetic
         otherwise, over the valid 1-km values).
@@ -27,6 +28,7 @@ Stats per band (cells valid in both):
 
 Usage:
   /usr/bin/python3 pilot/compare_composites.py --sensor moda --nasa 2003-01-17 2008-07-11 ...
+  /usr/bin/python3 pilot/compare_composites.py --sensor moda --period MO --nasa 2003-01-15 ... --name prod_mo
   /usr/bin/python3 pilot/compare_composites.py --sensor moda --legacy 2024-06-03 ...   # start dates of legacy weeks
 Output: CSV + PNGs under /mnt/bay3/gom/PILOT_moda_v2/composite_compare/<sensor>/
 """
@@ -86,14 +88,8 @@ PROFILES = {
 
 
 # ---------------------------------------------------------------- ours
-def ours(w0, w1, sensor):
-    """Build (cached in ROOT/<sensor>/ours) and read our composite."""
-    out = f"{ROOT}/{sensor}/ours"
-    idx = min((w0.timetuple().tm_yday - 1) // 8, 45)
-    r = MC.build(w0, w1, "8D", idx, "8D", out, force=False)
-    if r["status"] == "no-data":
-        return None
-    with Dataset(f"{out}/{r['name']}") as ds:
+def read_ours(path):
+    with Dataset(path) as ds:
         lat = np.asarray(ds["lat"][:], "f8")
         lon = np.asarray(ds["lon"][:], "f8")
         bands = {b: ds[b][:].astype("f8").filled(np.nan) for b in C.CLIM_BANDS}
@@ -101,11 +97,28 @@ def ours(w0, w1, sensor):
     return lat, lon, bands, nfiles
 
 
+def ours(w0, w1, sensor):
+    """Build (cached in ROOT/<sensor>/ours) and read our composite for any
+    window (legacy weeks)."""
+    out = f"{ROOT}/{sensor}/ours"
+    idx = min((w0.timetuple().tm_yday - 1) // 8, 45)
+    r = MC.build(w0, w1, "8D", idx, "8D", out, force=False)
+    if r["status"] == "no-data":
+        return None
+    return read_ours(f"{out}/{r['name']}")
+
+
+def production(w0, w1, period):
+    """Read the production composite (SSD working copy) for a NASA window."""
+    path = f"{MC.comp_dir(C.FAST_DAILY_DIR, period)}/{MC.comp_name(w0, w1, period)}"
+    return read_ours(path) if os.path.exists(path) else None
+
+
 # ---------------------------------------------------------------- NASA
-def fetch_nasa(sensor, band, w0, w1):
+def fetch_nasa(sensor, band, w0, w1, period="8D"):
     sn, suite, var = PROFILES[sensor]["nasa"][band]
     name = (f"{PROFILES[sensor]['nasa_sensor']}.{w0:%Y%m%d}_{w1:%Y%m%d}"
-            f".L3m.8D.{suite}.{var}.4km.nc")
+            f".L3m.{period}.{suite}.{var}.4km.nc")
     cache = f"{ROOT}/nasa_l3m"
     os.makedirs(cache, exist_ok=True)
     path = f"{cache}/{name}"
@@ -264,7 +277,9 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--sensor", default="moda", choices=sorted(PROFILES))
-    ap.add_argument("--nasa", nargs="*", default=[], help="dates inside NASA 8-day windows")
+    ap.add_argument("--nasa", nargs="*", default=[], help="dates inside NASA 8-day/monthly windows")
+    ap.add_argument("--period", default="8D", choices=["8D", "MO"],
+                    help="NASA comparison period (production composites are read)")
     ap.add_argument("--legacy", nargs="*", default=[], help="start dates of legacy 7-day files")
     ap.add_argument("--plots", type=int, default=2, help="windows per reference to plot")
     ap.add_argument("--name", default="spot")
@@ -277,20 +292,20 @@ def main():
 
     for k, ds_ in enumerate(args.nasa):
         d = dt.date.fromisoformat(ds_)
-        (w0, w1, _, _), = MC.windows("8D", d, d)
-        o = ours(w0, w1, args.sensor)
+        (w0, w1, _, _), = MC.windows(args.period, d, d)
+        o = production(w0, w1, args.period)
         if o is None:
-            print(w0, "no dailies")
+            print(w0, "no production composite")
             continue
         lat, lon, bands, nfiles = o
         for band in prof["nasa"]:
-            p = fetch_nasa(args.sensor, band, w0, w1)
+            p = fetch_nasa(args.sensor, band, w0, w1, args.period)
             if not p:
                 print(w0, band, "no NASA file")
                 continue
             a4, iy, ix = read_nasa(p, prof["nasa"][band][2], lat, lon)
             mine = to_cells(bands[band], iy, ix, a4.shape, band in C.GEOMETRIC_BANDS)
-            row = dict(ref="NASA_8D", window=f"{w0}_{w1}", band=band, n_days_ours=nfiles,
+            row = dict(ref=f"NASA_{args.period}", window=f"{w0}_{w1}", band=band, n_days_ours=nfiles,
                        grid="4km")
             row.update(stats(mine, a4, band))
             rows.append(row)
@@ -298,8 +313,8 @@ def main():
             if k < args.plots and band in ("chlor_a", "sst", "sst4"):
                 plot(mine, a4, band, np.linspace(lat[0], lat[-1], a4.shape[0]),
                      np.linspace(lon[0], lon[-1], a4.shape[1]),
-                     f"{args.sensor} {band} 8-day {w0}..{w1}: new (on NASA 4 km) vs NASA L3m",
-                     f"{out}/nasa_{band}_{w0:%Y%m%d}.png")
+                     f"{args.sensor} {band} {args.period} {w0}..{w1}: new (on NASA 4 km) vs NASA L3m",
+                     f"{out}/nasa_{args.period}_{band}_{w0:%Y%m%d}.png")
 
     if args.legacy:
         if not prof["legacy"]:
