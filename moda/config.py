@@ -135,6 +135,14 @@ STRAY_USE = (
 
 PIPELINE_VERSION = "moda_v2 2026-12"
 
+def gom_day_night(t):
+    """'Day' or 'Night' for a granule starting at t ('YYYYMMDDTHHMMSS', UTC)
+    over the GOM box. Aqua and SNPP cross at ~13:30 / ~01:30 local, i.e.
+    ~17-21 UTC (day) and ~05-10 UTC (night) here. Used instead of CMR's
+    DayNightFlag, which is wrong for many SST granules Dec 2023 - 2024."""
+    return "Night" if 2 <= int(t[9:11]) < 13 else "Day"
+
+
 # ---------------------------------------------------------------- per-sensor OC daily
 # make_daily_l3.py --sensor <key>. Same flag mask, straylight passes and grid
 # for both sensors. VIIRS-SNPP: no nflh, so no flh pass and no ABI (user

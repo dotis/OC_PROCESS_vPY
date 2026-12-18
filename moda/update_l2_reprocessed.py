@@ -139,7 +139,10 @@ def cmr_current(day):
             continue
         t = name.split(".")[1]
         p = dt.datetime.fromisoformat(prod.replace("Z", "+00:00"))
-        dn = u.get("DataGranule", {}).get("DayNightFlag", "Unspecified")
+        # CMR DayNightFlag is wrong for many SST granules Dec 2023 - 2024
+        # (night passes labelled Day; found 2026-12-18), so classify by the
+        # granule start time instead (config.gom_day_night).
+        dn = C.gom_day_night(t)
         if t not in out or p > out[t][0]:
             out[t] = (p, url, name, dn)
     return out
