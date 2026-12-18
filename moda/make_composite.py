@@ -257,6 +257,8 @@ def main():
     master = comp_dir(C.MASTER_DAILY_DIR, args.period)
     pgs = comp_dir(C.DAILY_DIR, args.period)
     pgs_up = not args.out and C.pgs_ok()
+    for d in ([fast] if args.out else [fast, master] + ([pgs] if pgs_up else [])):
+        os.makedirs(d, exist_ok=True)
     log.info("%s %s: %d windows -> %s", args.sensor, args.period, len(jobs), fast)
     counts = {}
     with cf.ProcessPoolExecutor(args.workers) as ex:
