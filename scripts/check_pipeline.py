@@ -36,7 +36,7 @@ import re
 import shutil
 import sys
 import time
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, timedelta, timezone
 
 DATA_ROOT = "/srv/pgs/rois2"
 CODE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -225,6 +225,23 @@ def check_nightly_status(results):
                                   f"log {st.get('log')}"))
     else:
         results.append(("OK", f"nightly (CMR fetch) OK {st['finished']}; {newest}"))
+
+
+def check_backup(results):
+    """Weekly pgs -> bay4 backup (scripts/backup_pgs.sh): age of LAST_OK."""
+    ok = "/mnt/bay4/pgs_backup/LAST_OK"
+    if not os.path.exists(ok):
+        results.append(("INFO", "pgs backup (bay4): no completed run yet"))
+        return
+    with open(ok) as f:
+        when = f.read().strip()
+    age_d = (datetime.now(timezone.utc) - datetime.strptime(
+        when, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc)).total_seconds() / 86400
+    if age_d > 8:
+        results.append(("YELLOW", f"pgs backup (bay4): last good run {when} "
+                        f"({age_d:.0f} days ago); see work/logs/backup_pgs_*.log"))
+    else:
+        results.append(("OK", f"pgs backup (bay4): last good run {when}"))
 
 
 def check_erddap(base, results):
@@ -472,6 +489,7 @@ def main():
     check_disk(results)
     check_nightly_log(results)
     check_nightly_status(results)
+    check_backup(results)
     check_erddap(args.erddap, results)
 
     n_fail = sum(1 for l, _ in results if l == "RED")
