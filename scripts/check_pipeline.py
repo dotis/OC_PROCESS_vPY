@@ -48,8 +48,8 @@ NIGHTLY_STATUS = os.path.join(CODE, "work", "status", "nightly_last.json")   # m
 DATE_RES = {
     "l2": re.compile(r"\.(\d{8})T"),
     "l3": re.compile(r"(\d{8})_"),
-    "comp8d": re.compile(r"_(\d{8})_(\d{8})_8D_"),
-    "compmo": re.compile(r"_(\d{6})_MO_"),
+    "comp8d": re.compile(r"(\d{8})_\d{8}_GOM_\w+_8D\.nc$"),     # new pipeline names
+    "compmo": re.compile(r"(\d{8})_\d{8}_GOM_\w+_MO\.nc$"),
 }
 
 # stream table: age limits in days; static streams never age-alarm
@@ -60,8 +60,8 @@ STREAMS = [
          l3=f"{DATA_ROOT}/gom/L3_1D_moda_v2/OC",
          subsets=[f"{DATA_ROOT}/florida/L3_1D_moda_v2/OC",
                   f"{DATA_ROOT}/nwgom/L3_1D_moda_v2/OC"],
-         comp8d=f"{DATA_ROOT}/gom/MEAN_8D_MODA/OC",
-         compmo=f"{DATA_ROOT}/gom/MEAN_MO_MODA/OC",
+         comp8d="/mnt/bay4/gom/L3_8D_moda_v2/OC",        # local master
+         compmo="/mnt/bay4/gom/L3_MO_moda_v2/OC",
          clim=f"{DATA_ROOT}/gom/L3_CLIM_moda_v2/OC",
          active=True, max_age=4),
     dict(label="gom moda sst4",
@@ -69,8 +69,8 @@ STREAMS = [
          l2pat="AQUA_MODIS.*.L2.SST4*.nc",
          l3=f"{DATA_ROOT}/gom/L3_1D_moda_v2/SST4",
          subsets=[],
-         comp8d=f"{DATA_ROOT}/gom/MEAN_8D_MODA/SST4",
-         compmo=f"{DATA_ROOT}/gom/MEAN_MO_MODA/SST4",
+         comp8d="/mnt/bay4/gom/L3_8D_moda_v2/SST4",
+         compmo="/mnt/bay4/gom/L3_MO_moda_v2/SST4",
          clim=f"{DATA_ROOT}/gom/L3_CLIM_moda_v2/SST4",
          active=True, max_age=4),
     dict(label="florida pace aop",
@@ -333,15 +333,13 @@ def run_checks(args, results):
                         ("compmo", DATE_RES["compmo"])):
             cd = st.get(key)
             if cd and os.path.isdir(cd):
-                pats = "*_8D_*.nc" if key == "comp8d" else "*_MO_*.nc"
+                pats = "*_8D.nc" if key == "comp8d" else "*_MO.nc"
                 newest = None
                 for fp in glob.glob(os.path.join(cd, pats)):
                     m = rx.search(os.path.basename(fp))
                     if m:
                         try:
-                            dt = datetime.strptime(m.group(1), "%Y%m%d"
-                                                   if key == "comp8d"
-                                                   else "%Y%m").date()
+                            dt = datetime.strptime(m.group(1), "%Y%m%d").date()
                         except ValueError:
                             continue
                         newest = max(newest or dt, dt)

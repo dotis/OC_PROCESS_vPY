@@ -18,7 +18,10 @@ where they make sense):
   4. clim/anom   add_anomalies.py over the same window (rebuilt days only;
                  others already carry the layers and are skipped). SST4 too,
                  once its climatology exists.
-  5. ERDDAP      erddap/push_seashell.sh (rsync -u: changed files only).
+  5. composites  make_composite.py, 8-day and monthly, MODIS OC and SST4,
+                 over the same windows: a window is rebuilt only when one of
+                 its daily files changed (or a new day arrived).
+  6. ERDDAP      erddap/push_seashell.sh (rsync -u: changed files only).
 A summary goes to work/status/nightly_last.json (read by the status email).
 
 Windows (config, NIGHTLY_*): NASA's MODIS OC finals run ~6-7 months behind
@@ -70,6 +73,12 @@ def steps(today):
     ] + ([("anomalies_sst4", [PY, f"{M}/add_anomalies.py", "--sensor", "moda_sst4",
                               "--start", sst0, "--end", end, "--workers", w])]
          if sst4_clim_ready() else []) + [
+        # composites: windows whose daily files changed (others are current)
+        (f"composite_{sen}_{per}", [PY, f"{M}/make_composite.py", "--sensor", sen,
+                                    "--period", per, "--start", start, "--end", end,
+                                    "--workers", w])
+        for sen, start in (("moda", oc0), ("moda_sst4", sst0)) for per in ("8D", "MO")
+    ] + [
         ("push", [os.path.join(C.CODE_DIR, "erddap", "push_seashell.sh")]),
     ]
 

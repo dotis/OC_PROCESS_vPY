@@ -1,0 +1,18 @@
+MODIS-Aqua monthly composites of ocean color, Gulf of Mexico,
+1 km, with monthly climatology and anomaly layers, from the new IMaRS Python
+pipeline (OC_PROCESS_vPY, branch moda-v2: `moda/make_composite.py --sensor moda
+--period MO`), built from the daily dataset moda_oc_1d_gom.
+
+- Windows: calendar months. ERDDAP time = window start date.
+- Per pixel: mean of the window's daily values, each day counted once;
+  geometric mean for chlor_a and Kd_490, arithmetic otherwise.
+- Bands: chlor_a, Kd_490, Rrs_667, nflh, par, ABI (float), each with `<band>_ndays` (days used).
+- Straylight: daily values in STRAYLIGHT_MASK level 2 (straylight only)
+  cells excluded, except par. par is all-sky daily PAR (no cloud mask,
+  as NASA's L3 PAR).
+- `<band>_clim`: monthly climatological mean (base 2003-2022, per-year means
+  first); `<band>_anom` = band - clim; `chlor_a_anom_log` = log10(chlor_a / chlor_a_clim).
+- Files: `A<start>_<end>_GOM_OC_MO.nc` (lat, lon; no time dimension).
+- Server path: `/mnt/sdd/moda_oc_mon_gom/` on seashell, filled by
+  `erddap/push_seashell.sh` in OC_PROCESS_vPY.
+- Not the same as the legacy 7-day/monthly datasets on this server.

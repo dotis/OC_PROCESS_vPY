@@ -6,7 +6,7 @@ and VIIRS-SNPP ocean color dailies; other sensors (PACE, OLCI) come later.
 Region: Gulf of Mexico (GOM) first; further regions are added once the GOM
 products are done.
 
-Status (2026-12-17):
+Status (2026-12-18):
 - MODIS-Aqua OC daily L3 (`moda/make_daily_l3.py`): full record 2002-07-04
   onward (35 days have no data), R2022.0 L2, updated nightly. Climatology
   (base 2003-2022, 58 files) and clim/anom layers on every day. Live on
@@ -22,13 +22,23 @@ Status (2026-12-17):
   bands chlor_a, Kd_490, Rrs_671, par; clim/anom on every day (2026-12-17).
   Live on ERDDAP as `vsnpp_oc_1d_gom` (sdc) since 2026-12-17.
 - VIIRS-SNPP night SST daily (`make_daily_sst4.py --sensor vsnpp_sstn`,
-  section 3.6c): 2012-01-02 to 2026-11-02 (5,260 days), climatology base
+  section 3.6c): 2012-01-02 to 2026-11-02 (5,337 days), climatology base
   2013-2025 and `sst_clim`/`sst_anom` on every day (2026-12-17). Live on
-  ERDDAP (`vsnpp_sstn_1d_gom`).
+  ERDDAP (`vsnpp_sstn_1d_gom`). 2026-12-18: 420 night granules of Dec
+  2023-2024 added (NASA's catalog flags them "Day", section 6b), 95 days
+  more in 2024; climatology, anomalies and composites rebuilt.
+- PAR is all-sky (2026-12-18, user: for NPP): its own l2bin pass without
+  the cloud mask, as NASA's L3 PAR (section 3.5). Both OC sensors updated,
+  climatologies (`clim_v2`) and anomalies rebuilt; 8-day means now within
+  0.6% of NASA (were 8-34% high, clear-sky only).
+- 8-day and monthly composites (`moda/make_composite.py`, section 6f) for
+  all four products, full records; MODIS ones updated nightly. ERDDAP
+  datasets written, waiting for the seashell folders (section 6e).
 - Built newest-first: 2025-2026 SST4 and VIIRS are needed by another
   project.
 - Nightly CMR fetch + update (`moda/nightly.py`) in cron since 2026-12-16
-  (06:00 UTC; MODIS OC + SST4). Not yet written: composites, time series. The operational
+  (06:00 UTC; MODIS OC + SST4 dailies, anomalies, composites). Not yet
+  written: time series. The operational
   system is still the MATLAB flow in `~/DB_files/DB_v24` (see "Ground rules").
 - ERDDAP: new datasets are pushed only once finished (section 6e).
 
@@ -172,7 +182,19 @@ $OCSSWROOT/bin/l2bin par=...
   −0.3 ≈ ½). Other products: difference only (nflh and ABI can be negative).
 - Climatology method: per-year means per window first, then the mean of the
   years, so every year counts equally. Base period 2003–2022. Straylight
-  level 2 excluded from the climatology.
+  level 2 excluded from the climatology, except for par.
+- **par is all-sky daily PAR** (user, 2026-12-17, for NPP calculations):
+  binned in its own l2bin pass with NASA's L3 PAR mask
+  `LAND,NAVFAIL,FILTER,HIGLINT` (no CLDICE; PAR is valid under cloud),
+  `area_weighting=2` (same values as 3 for PAR, ~30× faster). The main pass
+  still bins par too, so the other bands keep the exact pixel set they had
+  (checked identical). par is not straylight-screened in clims/composites
+  (`config.STRAY_EXEMPT_BANDS`: straylight affects water-leaving radiance,
+  not PAR, and NASA does not screen it). 8-day test vs NASA: clear-sky par
+  was +8–34% with coverage ~0.8; all-sky −0.6–+0.2%, r 0.92–0.99, coverage
+  0.97–0.98. Existing MODIS dailies were updated with
+  `make_daily_l3.py --par-only` (par replaced, everything else copied as
+  stored); VIIRS dailies were rebuilt.
 - The added layers are stored to 3 significant digits (rounding ≤ 0.05%);
   even so a daily file grows from ~5 MB to ~27 MB (the clim layers are
   dense full-grid fields).
@@ -290,7 +312,7 @@ User: set up like MODIS SST4, night only, no nflh/ABI.
 | `/mnt/bay4/gom/L3_CLIM_moda_v2/OC/` | **local master** of the climatologies (58 files, section 6c) | new |
 | `/mnt/bay3/gom/L3_CLIM_moda_v2/OC/` | SSD working copy of the climatologies (read by `add_anomalies.py`) | new |
 | `/srv/pgs/rois2/gom/L3_CLIM_moda_v2/OC/` | published copy of the climatologies | new |
-| `/srv/pgs/rois2/gom/MEAN_8D_moda_v2/OC/`, `MEAN_MO_moda_v2/OC/` | new composites | new |
+| `/mnt/bay4/gom/L3_{8D,MO}_{moda,snpp}_v2/{OC,SST4,SSTN}/` | **local master** of the 8-day and monthly composites (section 6f); SSD copies under `/mnt/bay3/gom/`, published copies under `/srv/pgs/rois2/gom/` | new |
 | `/srv/pgs/rois2/gom/PILOT_moda_v2/` | pilot outputs (section 5) | new |
 | `/srv/pgs/rois2/gom/L3_1D_MODA/`, `MEAN_*_MODA/`, `csv_ts_data/` | legacy MATLAB outputs | MATLAB, do not touch |
 
@@ -400,6 +422,14 @@ catalog (CMR, collection per sensor in `config.SENSORS`):
   in `work/l2_update/changed_days*.txt`).
 - Real outages (NASA has no daytime granules): 2002-07-30→08-06,
   2002-09-12, 2007-12-02, 2022-03-31→04-16, 2024-10-11.
+- **Day/night comes from the granule time, not from CMR** (2026-12-18):
+  NASA's catalog `DayNightFlag` is wrong for many SST granules from Dec
+  2023 through 2024 (MODIS SST4 ~640, VIIRS SST ~1,000 night passes
+  labelled "Day"; OC collections are fine). The night-only SST gap fill had
+  skipped 420 VIIRS night granules (95 days of 2024). `config.gom_day_night`
+  now classifies by start time over the GOM (night ~05–10 UTC, day ~17–21
+  UTC); the daily builders still check the file's own `day_night_flag`,
+  which is correct.
 
 ```bash
 /usr/bin/python3 moda/update_l2_reprocessed.py --start 2021-01-01 --end 2025-12-31 --dry-run
@@ -467,8 +497,8 @@ file of a dataset has them, together with the updated dataset XML.
 1. Download stage (bounding-box CMR search, final lookback ~9 months, NRT
    tail). The shared archive has finals only to 2026-05-31 and NRT to
    2026-11-16; later days currently come from the subscription folder.
-2. 8-day and monthly composites (each with clim/anom layers from the
-   matching climatology), time series.
+2. DONE 2026-12-18: 8-day and monthly composites (section 6f). Still to
+   build: time series.
    Check before trusting recent nflh/ABI anomalies: deep-Gulf nflh is
    ~25–40% above the 2015–2020 range from late 2023 on (no step at the
    2021 reprocessing boundary; possibly Aqua orbit drift).
@@ -483,8 +513,54 @@ file of a dataset has them, together with the updated dataset XML.
 4. bay4 backup mirror.
 5. SST4 2002-2024 and VIIRS 2012-2024 dailies (VIIRS: replace the 2,734
    outdated 2022-2024 granules first); clim/anom for SST4 and VIIRS.
-6. ERDDAP datasets for VIIRS OC dailies (and composites) once
-   finished; lasting fix for the container's stale `datasets.xml`.
+6. DONE: ERDDAP datasets for the VIIRS OC dailies; composite XMLs written
+   (live once the seashell folders exist, section 6e).
+
+## 6f. Composites (`moda/make_composite.py`)
+
+8-day and monthly composites from the daily files (decided 2026-12-17/18).
+- **Windows**: 8-day = fixed day-of-year periods 1–8, 9–16, …, 361–366
+  (NASA's 8-day periods and our 8-day climatology bins; the last has 5–6
+  days); monthly = calendar months. The current window is built from the
+  days so far and rebuilt as days arrive.
+- **Per pixel**: mean of the window's daily values, each day counted once;
+  geometric for chlor_a and Kd_490, arithmetic otherwise.
+  `<band>_ndays` = number of daily values used.
+- **Straylight**: daily values in STRAYLIGHT_MASK level 2 cells excluded
+  (legacy `sl_mask==1`), except par; level 1 kept. No mask for SST.
+- **Clim/anom**: matching climatology (8-day bin or month), same layers as
+  the dailies (`add_anomalies.add_clim_anom_vars`).
+- Files: `<L><start>_<end>_GOM_<TAG>_<8D|MO>.nc`, e.g.
+  `A20240601_20240608_GOM_OC_8D.nc`, in `L3_8D_*_v2/` and `L3_MO_*_v2/`
+  next to the dailies (bay3 SSD copy, bay4 master, pgs copy). A window is
+  rebuilt only when its daily files (list or mtimes) changed.
+- Sizes: MODIS OC 8-day ~52 MB/file (58 GB), all composites ~125 GB.
+- Empty windows (no data at NASA): MODIS 2022-04-07→14; VIIRS 2022-07-28→
+  08-04; VIIRS SST 2012-01-01→16 and 2022-07-28→08-04.
+- Nightly (`moda/nightly.py`): MODIS OC and SST4, 8-day and monthly, over
+  the finals windows (windows whose dailies are unchanged are skipped in
+  ~1 s). VIIRS composites are one-time builds (record closed).
+
+Spot check (`pilot/compare_composites.py`, 8 windows per sensor across the
+record; output `/mnt/bay3/gom/PILOT_moda_v2/composite_compare/`), our 1-km
+composite averaged to NASA's 4-km cells vs NASA 8D L3m (medians):
+
+| | chlor_a | Kd_490 | red Rrs | nflh | par (all-sky) | SST |
+|---|---|---|---|---|---|---|
+| MODIS vs NASA | ×0.994, r 0.993 | ×0.998 | −0.8% | +4.5% (to +17%), r 0.89 | −0.04 to −0.6%, r 0.92–0.97 | SST4 −0.05 °C, SD 0.13 |
+| VIIRS vs NASA | ×0.998, r 0.992 | ×1.000 | −0.3% | – | −0.2 to +0.2%, r 0.96–0.99 | −0.02 °C, SD 0.15 |
+| MODIS vs legacy 7D | ×1.002, r 0.994 | ×1.000 | −0.8% | ABI +4% | – | – |
+
+Coverage vs NASA ~0.97–1.0. Legacy 7-day files are medians over
+Monday–Sunday weeks; our composite was rebuilt for the same dates.
+Remaining differences are scattered along cloud edges and coasts.
+
+```bash
+/usr/bin/python3 moda/make_composite.py --sensor moda --period 8D --start 2002-07-04 --workers 16
+/usr/bin/python3 moda/make_composite.py --sensor vsnpp_sstn --period MO --start 2012-01-02 --end 2026-11-02 --workers 16
+/usr/bin/python3 moda/make_composite.py --sensor moda --window 2024-06-03 2024-06-09 --out DIR   # any window, test
+/usr/bin/python3 pilot/compare_composites.py --sensor moda --nasa 2024-06-01 --legacy 2024-06-03
+```
 
 ---
 
@@ -502,13 +578,30 @@ the user removes them.
 | `moda_oc_1d_gom` | `/mnt/bay4/gom/L3_1D_moda_v2/OC/` | `/mnt/sdb/moda_oc_1d_gom/` | live 2026-12-16 (2002-07-04 → 2026-12-10; first load after restart ~7 min) |
 | `vsnpp_sstn_1d_gom` | `/mnt/bay4/gom/L3_1D_snpp_v2/SSTN/` | `/mnt/sdc/vsnpp_sstn_1d_gom/` | live 2026-12-16; full record 2012-01-02 → 2026-11-02 + clim/anom live 2026-12-17 (values checked vs files) |
 | `vsnpp_oc_1d_gom` | `/mnt/bay4/gom/L3_1D_snpp_v2/OC/` | `/mnt/sdc/vsnpp_oc_1d_gom/` | live 2026-12-17 (2012-01-03 → 2026-11-01, 5,354 files, 119 GB, clim/anom; values checked vs files) |
+| `moda_oc_8d_gom` | `/mnt/bay4/gom/L3_8D_moda_v2/OC/` | `/mnt/sdb/moda_oc_8d_gom/` | XML ready 2026-12-18; 1,124 files, 58 GB |
+| `moda_sst4_8d_gom` | `/mnt/bay4/gom/L3_8D_moda_v2/SST4/` | `/mnt/sdb/moda_sst4_8d_gom/` | XML ready; 1,124 files, 9 GB |
+| `moda_oc_mon_gom` | `/mnt/bay4/gom/L3_MO_moda_v2/OC/` | `/mnt/sdd/moda_oc_mon_gom/` | XML ready; 294 files, 17 GB |
+| `moda_sst4_mon_gom` | `/mnt/bay4/gom/L3_MO_moda_v2/SST4/` | `/mnt/sdd/moda_sst4_mon_gom/` | XML ready; 294 files, 3 GB |
+| `vsnpp_oc_8d_gom` | `/mnt/bay4/gom/L3_8D_snpp_v2/OC/` | `/mnt/sdd/vsnpp_oc_8d_gom/` | XML ready; 682 files, 25 GB |
+| `vsnpp_oc_mon_gom` | `/mnt/bay4/gom/L3_MO_snpp_v2/OC/` | `/mnt/sdd/vsnpp_oc_mon_gom/` | XML ready; 179 files, 7 GB |
+| `vsnpp_sstn_8d_gom` | `/mnt/bay4/gom/L3_8D_snpp_v2/SSTN/` | `/mnt/sdd/vsnpp_sstn_8d_gom/` | XML ready; 680 files, 6 GB |
+| `vsnpp_sstn_mon_gom` | `/mnt/bay4/gom/L3_MO_snpp_v2/SSTN/` | `/mnt/sdd/vsnpp_sstn_mon_gom/` | XML ready; 179 files, 2 GB |
+
+Composite IDs use `_8d_` / `_mon_` (the legacy sets are `_7d_` / `_mo_`;
+`vsnpp_oc_mo_gom` is still a live legacy set). Composite XMLs and READMEs
+are generated: `python3 erddap/make_composite_xml.py` (from the daily XMLs;
+edit those or the generator). `push_seashell.sh` skips a composite folder
+that does not exist on seashell yet.
 
 Disk placement on seashell (user, 2026-12-16; all three 9.1 TB disks had
 >= 7 TB free): spread new datasets so no disk takes all the load.
 - sdb: `moda_sst4_1d_gom`, `moda_oc_1d_gom`; the new MODIS 8-day sets will
   replace the legacy `moda_oc_7d_*` sets here (~490 GB freed).
 - sdc: `vsnpp_sstn_1d_gom`, `vsnpp_oc_1d_gom`.
-- sdd: new composites later; keep room for PACE AOP growth (~1 GB/file).
+- sdb also: `moda_oc_8d_gom`, `moda_sst4_8d_gom` (to replace the legacy
+  MODIS 7-day sets).
+- sdd: the other composites (monthly, VIIRS); keep room for PACE AOP growth
+  (~1 GB/file).
 
 Adding a dataset:
 1. Remote folder (on seashell; the disk roots `/mnt/sd[bcd]` are root-owned):

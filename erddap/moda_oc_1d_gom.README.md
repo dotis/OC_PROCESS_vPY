@@ -7,12 +7,14 @@ climatology and anomaly layers, from the new IMaRS Python pipeline
 - Method: NASA OB.DAAC L2 OC (R2022.0; finals where available, else NRT),
   OCSSW l2bin flaguse LAND,CLDICE,HIGLINT, area_weighting=3; l3mapgen
   interp=area.
+  par is all-sky: its own l2bin pass without the cloud mask (flaguse
+  LAND,NAVFAIL,FILTER,HIGLINT, area_weighting=2, as NASA's L3 PAR).
 - Bands: chlor_a, Kd_490, Rrs_667, nflh, par, ABI (Hu and Feng 2016).
   Kd_490, Rrs_667, nflh, par stored as packed shorts, served as float.
 - STRAYLIGHT_MASK (IMaRS, non-standard): 0 clean, 1 mixed, 2 straylight
   only. Product bands are not straylight-masked.
 - Anomaly layers: `<band>_clim` (8-day climatology for the day of year,
-  base 2003-2022, straylight level 2 excluded), `<band>_anom` = band - clim,
+  base 2003-2022, straylight level 2 excluded except for par), `<band>_anom` = band - clim,
   `chlor_a_anom_log` = log10(chlor_a / chlor_a_clim).
 - Files: `A<yyyymmdd>_GOM_OC_1D.nc` (no time dimension; time comes from the
   file name).
