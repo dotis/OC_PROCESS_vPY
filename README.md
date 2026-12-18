@@ -592,14 +592,14 @@ the user removes them.
 | `moda_oc_1d_gom` | `/mnt/bay4/gom/L3_1D_moda_v2/OC/` | `/mnt/sdb/moda_oc_1d_gom/` | live 2026-12-16 (2002-07-04 → 2026-12-10; first load after restart ~7 min) |
 | `vsnpp_sstn_1d_gom` | `/mnt/bay4/gom/L3_1D_snpp_v2/SSTN/` | `/mnt/sdc/vsnpp_sstn_1d_gom/` | live 2026-12-16; full record 2012-01-02 → 2026-11-02 + clim/anom live 2026-12-17 (values checked vs files) |
 | `vsnpp_oc_1d_gom` | `/mnt/bay4/gom/L3_1D_snpp_v2/OC/` | `/mnt/sdc/vsnpp_oc_1d_gom/` | live 2026-12-17 (2012-01-03 → 2026-11-01, 5,354 files, 119 GB, clim/anom; values checked vs files) |
-| `moda_oc_8d_gom` | `/mnt/bay4/gom/L3_8D_moda_v2/OC/` | `/mnt/sdb/moda_oc_8d_gom/` | XML ready 2026-12-18; 1,124 files, 58 GB |
-| `moda_sst4_8d_gom` | `/mnt/bay4/gom/L3_8D_moda_v2/SST4/` | `/mnt/sdb/moda_sst4_8d_gom/` | XML ready; 1,124 files, 9 GB |
-| `moda_oc_mon_gom` | `/mnt/bay4/gom/L3_MO_moda_v2/OC/` | `/mnt/sdd/moda_oc_mon_gom/` | XML ready; 294 files, 17 GB |
-| `moda_sst4_mon_gom` | `/mnt/bay4/gom/L3_MO_moda_v2/SST4/` | `/mnt/sdd/moda_sst4_mon_gom/` | XML ready; 294 files, 3 GB |
-| `vsnpp_oc_8d_gom` | `/mnt/bay4/gom/L3_8D_snpp_v2/OC/` | `/mnt/sdd/vsnpp_oc_8d_gom/` | XML ready; 682 files, 25 GB |
-| `vsnpp_oc_mon_gom` | `/mnt/bay4/gom/L3_MO_snpp_v2/OC/` | `/mnt/sdd/vsnpp_oc_mon_gom/` | XML ready; 179 files, 7 GB |
-| `vsnpp_sstn_8d_gom` | `/mnt/bay4/gom/L3_8D_snpp_v2/SSTN/` | `/mnt/sdd/vsnpp_sstn_8d_gom/` | XML ready; 680 files, 6 GB |
-| `vsnpp_sstn_mon_gom` | `/mnt/bay4/gom/L3_MO_snpp_v2/SSTN/` | `/mnt/sdd/vsnpp_sstn_mon_gom/` | XML ready; 179 files, 2 GB |
+| `moda_oc_8d_gom` | `/mnt/bay4/gom/L3_8D_moda_v2/OC/` | `/mnt/sdb/moda_oc_8d_gom/` | live 2026-12-18 (values verified); 1,124 files, 58 GB |
+| `moda_sst4_8d_gom` | `/mnt/bay4/gom/L3_8D_moda_v2/SST4/` | `/mnt/sdb/moda_sst4_8d_gom/` | live 2026-12-18 (values verified); 1,124 files, 9 GB |
+| `moda_oc_mon_gom` | `/mnt/bay4/gom/L3_MO_moda_v2/OC/` | `/mnt/sdd/moda_oc_mon_gom/` | live 2026-12-18 (values verified); 294 files, 17 GB |
+| `moda_sst4_mon_gom` | `/mnt/bay4/gom/L3_MO_moda_v2/SST4/` | `/mnt/sdd/moda_sst4_mon_gom/` | live 2026-12-18 (values verified); 294 files, 3 GB |
+| `vsnpp_oc_8d_gom` | `/mnt/bay4/gom/L3_8D_snpp_v2/OC/` | `/mnt/sdd/vsnpp_oc_8d_gom/` | live 2026-12-18 (values verified); 682 files, 25 GB |
+| `vsnpp_oc_mon_gom` | `/mnt/bay4/gom/L3_MO_snpp_v2/OC/` | `/mnt/sdd/vsnpp_oc_mon_gom/` | live 2026-12-18 (values verified); 179 files, 7 GB |
+| `vsnpp_sstn_8d_gom` | `/mnt/bay4/gom/L3_8D_snpp_v2/SSTN/` | `/mnt/sdd/vsnpp_sstn_8d_gom/` | live 2026-12-18 (values verified); 680 files, 6 GB |
+| `vsnpp_sstn_mon_gom` | `/mnt/bay4/gom/L3_MO_snpp_v2/SSTN/` | `/mnt/sdd/vsnpp_sstn_mon_gom/` | live 2026-12-18 (values verified); 179 files, 2 GB |
 
 Composite IDs use `_8d_` / `_mon_` (the legacy sets are `_7d_` / `_mo_`;
 `vsnpp_oc_mo_gom` is still a live legacy set). Composite XMLs and READMEs
