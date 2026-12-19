@@ -10,7 +10,7 @@ Settings per sensor: config.SST_DAILY.
 
 Per UTC day:
   1. inputs   one L2 SST4 file per granule (final > OBPG-cut .x > NRT) from
-              the local mirror (/mnt/bay4/gom/L2_moda_sst4_local, see
+              the local mirror (/mnt/bay3/gom/L2_moda_sst4_local, see
               sync_l2_local.py --sensor moda_sst4). Daytime granules and
               granules outside the box are left out; unreadable files are
               skipped and recorded.

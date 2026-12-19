@@ -265,8 +265,8 @@ User: set up like MODIS SST4, night only, no nflh/ABI.
   l3mapgen interp=area; same 1-km grid. ~35 s per day.
 - Output `V<yyyymmdd>_GOM_SSTN_1D.nc`, variable `sst` (NASA name; legacy
   called it `sstn`). Day = UTC date of the night granules (~06-10 UTC).
-- L2 mirror on bay4 (`/mnt/bay4/gom/L2_vsnpp_sstn_local/{r2022_SSTN,sub}`,
-  166 GB): bay3 SSD was 78% full and SST binning is light.
+- L2: on pgs (`L2_VSNPP_r2022/SSTN`, `L2_VSNPP_sub/SSTN`); the bay4 local
+  copy was deleted 2026-12-19 (record closed, all files verified on pgs).
 - NASA VIIRS-SNPP SST also ends 2026-11-02 (as OC).
 - Spot test 2026-12-16 (`pilot/compare_legacy_sst4.py --sensor vsnpp_sstn`,
   30 random dates 2025-2026; output `/mnt/bay3/gom/PILOT_moda_v2/
@@ -299,14 +299,14 @@ User: set up like MODIS SST4, night only, no nflh/ABI.
 | `/mnt/bay4/pgs_backup/gom/` | backup of the products on `/srv/pgs/rois2/gom` (legacy L3/MEAN products, csv/time series, parfiles; ~1.1 TiB). Not copied: `L1_*`/`L2_*` (pgs is the L2 store, user 2026-12-19: bay4 holds output products, not L2) and the `*_v2` outputs (master in `/mnt/bay4/gom`). `scripts/backup_pgs.sh`, weekly cron Sun 12:00 UTC; no deletes, previous versions of changed files in `pgs_backup/changed/<date>/`; `LAST_OK` read by the status email (warning after 8 days) | new |
 | `/srv/pgs/rois2/gom/L2_MODA_r2022/OC/` | L2 inputs (shared, read-only for new code) | shared |
 | `/srv/pgs/rois2/gom/L3_1D_moda_v2/OC/` | published copy of the new daily L3 (`moda/publish_pgs.py` catches up after outages; old-py files of the same name are overwritten as days are rebuilt) | new |
-| `/mnt/bay4/gom/L2_moda_sst4_local/{r2022_SST4,sub}` | local mirror of the MODIS-Aqua SST4 L2 (only `*.L2.SST4*`; on bay4 since 2026-12-16) | new |
+| `/mnt/bay3/gom/L2_moda_sst4_local/{r2022_SST4,sub}` | local mirror of the MODIS-Aqua SST4 L2 (only `*.L2.SST4*`; on bay3 since 2026-12-19, all files also on pgs) | new |
 | `/mnt/bay4/gom/L3_1D_moda_v2/SST4/`, `/mnt/bay3/gom/L3_1D_moda_v2/SST4/` | night SST4 dailies `A<yyyymmdd>_GOM_SST4_1D.nc` (master, SSD copy); state in `/mnt/bay3/gom/state_moda_v2/daily_sst4/` | new |
 | `/srv/pgs/rois2/gom/L3_1D_moda_v2/SST4/` | published copy of the SST4 dailies | new |
 | `seashell:/mnt/sdb/moda_sst4_1d_gom/` | ERDDAP copy of the SST4 dailies (section 6e) | new |
 | `seashell:/mnt/sdb/moda_oc_1d_gom/` | ERDDAP copy of the MODIS OC dailies (section 6e) | new |
-| `/mnt/bay4/gom/L2_vsnpp_local/{r2022_OC,sub}` | local copy of the VIIRS-SNPP L2 OC files (+ NASA finals/NRT downloaded by `update_l2_reprocessed.py`; moved from bay3 2026-12-17, record closed) | new |
+| `/mnt/bay4/gom/L2_vsnpp_local/` | VIIRS-SNPP L2 OC local copy: **deleted 2026-12-19** (record closed; every file verified on pgs `L2_VSNPP_r2022/OC`, `L2_VSNPP_sub`). For a rebuild: `moda/sync_l2_local.py --sensor vsnpp` | removed |
 | `/mnt/bay4/gom/L3_1D_snpp_v2/OC/`, `/mnt/bay3/gom/L3_1D_snpp_v2/OC/`, `/srv/pgs/rois2/gom/L3_1D_snpp_v2/OC/` | VIIRS-SNPP dailies (master, SSD copy, published); state in `/mnt/bay3/gom/state_snpp_v2/daily/` | new |
-| `/mnt/bay4/gom/L2_vsnpp_sstn_local/{r2022_SSTN,sub}` | local copy of the VIIRS-SNPP L2 SST files (on bay4, HDD) | new |
+| `/mnt/bay4/gom/L2_vsnpp_sstn_local/` | VIIRS-SNPP L2 SST local copy: **deleted 2026-12-19** (every file verified on pgs `L2_VSNPP_r2022/SSTN`, `L2_VSNPP_sub/SSTN`). For a rebuild: `moda/sync_l2_local.py --sensor vsnpp_sstn` | removed |
 | `/mnt/bay4/gom/L3_1D_snpp_v2/SSTN/`, `/mnt/bay3/gom/L3_1D_snpp_v2/SSTN/`, `/srv/pgs/rois2/gom/L3_1D_snpp_v2/SSTN/` | VIIRS-SNPP night SST dailies; state in `/mnt/bay3/gom/state_snpp_v2/daily_sstn/` | new |
 | `/mnt/bay4/gom/L2_superseded/`, `L2_superseded_vsnpp/` | old L2 versions replaced by `update_l2_reprocessed.py` (backup) | new |
 | `/mnt/bay4/gom/L3_CLIM_moda_v2/OC/` | **local master** of the climatologies (58 files, section 6c) | new |

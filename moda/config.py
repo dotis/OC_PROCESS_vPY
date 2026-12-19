@@ -46,6 +46,8 @@ SENSORS = {
                   fill_skip=("Night",),
                   shared={"r2022_OC": f"{PGS_ROOT}/L2_VSNPP_r2022/OC",
                           "sub": f"{PGS_ROOT}/L2_VSNPP_sub"},
+                  # local copy deleted 2026-12-19 (record closed; all files on pgs,
+                  # verified). For a rebuild: moda/sync_l2_local.py --sensor vsnpp.
                   local_root="/mnt/bay4/gom/L2_vsnpp_local"),
     # MODIS-Aqua SST4 (4 um, night only; user 2026-12-15). Still R2019.0 at
     # NASA; collection is on OB_DAAC (not OB_CLOUD). The MATLAB subscription
@@ -56,7 +58,7 @@ SENSORS = {
                       fill_skip=("Day",),
                       shared={"r2022_SST4": f"{PGS_ROOT}/L2_MODA_r2022/SST4",
                               "sub": f"{PGS_ROOT}/L2_MODA_sub"},
-                      local_root="/mnt/bay4/gom/L2_moda_sst4_local"),  # HDD since 2026-12-16 (bay3 95%)
+                      local_root="/mnt/bay3/gom/L2_moda_sst4_local"),  # SSD; moved back from bay4 2026-12-19 (bay4 = outputs only)
     # VIIRS-SNPP night SST (user 2026-12-16: set up like MODIS SST4, night
     # only). NASA L2 SST (11 um; R2019 files, collection version 2016.2),
     # the product the legacy SSTN files used (SNAP mosaic, qual_sst < 2).
@@ -66,7 +68,9 @@ SENSORS = {
                        fill_skip=("Day",),
                        shared={"r2022_SSTN": f"{PGS_ROOT}/L2_VSNPP_r2022/SSTN",
                                "sub": f"{PGS_ROOT}/L2_VSNPP_sub/SSTN"},
-                       local_root="/mnt/bay4/gom/L2_vsnpp_sstn_local"),  # HDD: 166 GB; bay3 SSD at 78%
+                       # local copy deleted 2026-12-19 (record closed; all files on
+                       # pgs, verified). For a rebuild: moda/sync_l2_local.py --sensor vsnpp_sstn.
+                       local_root="/mnt/bay4/gom/L2_vsnpp_sstn_local"),
 }
 
 # ---------------------------------------------------------------- outputs
