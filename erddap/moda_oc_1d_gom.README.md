@@ -9,6 +9,13 @@ climatology and anomaly layers, from the new IMaRS Python pipeline
   interp=area.
   par is all-sky: its own l2bin pass without the cloud mask (flaguse
   LAND,NAVFAIL,FILTER,HIGLINT, area_weighting=2, as NASA's L3 PAR).
+  nflh (and ABI, computed from nflh and Rrs_547 of the same pass): own
+  l2bin pass with NASA's L3 FLH mask (flaguse ATMFAIL,LAND,HILT,HISATZEN,
+  STRAYLIGHT,CLDICE,COCCOLITH,LOWLW,CHLWARN,CHLFAIL,NAVWARN,MAXAERITER,
+  ATMWARN,HISOLZEN,NAVFAIL,FILTER,HIGLINT,PRODWARN,MODGLINT; since
+  2026-12-19). With the 3-flag mask nflh was 11-26% above NASA's 8-day
+  product; with NASA's mask it is within ~2% (r 0.96), with fewer cells.
+  Negative nflh values are valid data.
 - Bands: chlor_a, Kd_490, Rrs_667, nflh, par, ABI (Hu and Feng 2016).
   Kd_490, Rrs_667, nflh, par stored as packed shorts, served as float.
 - STRAYLIGHT_MASK (IMaRS, non-standard): 0 clean, 1 mixed, 2 straylight

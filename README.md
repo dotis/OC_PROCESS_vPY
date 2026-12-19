@@ -150,6 +150,30 @@ each pixel over its exact footprint polygon, weighted by overlap area.
   with nflh/Rrs_547 lost 0.8% of chlor_a cells on 2012-06-14 (678,655 vs
   683,915). Pass "main" = chlor_a, Kd_490, Rrs_667, par; pass "flh" = nflh,
   Rrs_547. With the straylight pass: 3 passes, ~8 min per day.
+- **nflh/ABI screening (user 2026-12-19):** the "flh" pass uses NASA's L3
+  FLH mask (`config.FLH_FLAGUSE`: ATMFAIL, LAND, HILT, HISATZEN, STRAYLIGHT,
+  CLDICE, COCCOLITH, LOWLW, CHLWARN, CHLFAIL, NAVWARN, MAXAERITER, ATMWARN,
+  HISOLZEN, NAVFAIL, FILTER, HIGLINT, PRODWARN, MODGLINT); the other bands
+  keep LAND,CLDICE,HIGLINT. Test (`pilot/nflh_flag_test.py`, 8-day windows
+  Aug 2010, Jan 2018, Jun 2024, vs NASA 8D L3m):
+
+  | flags | nflh vs NASA | r |
+  |---|---|---|
+  | LAND,CLDICE,HIGLINT | +11 to +26% | 0.73–0.80 |
+  | same, straylight level 2 cells removed | +1.5 to +6% | 0.82–0.84 |
+  | NASA FLH mask | +0.2 to +1.6% | 0.96–0.97 |
+
+  Cost: fewer nflh/ABI cells (8-day: 10–25% fewer; single days 40–70% of
+  the old count). chlor_a/Kd/Rrs agree with NASA within ~1% with the short
+  mask, so they keep it. ABI is computed from that pass's nflh and Rrs_547,
+  so it needs no separate screen.
+- **Negative nflh is valid data.** OCSSW writes nflh with valid_min = -26470
+  (packed, = +0.00005), and netCDF readers that apply it drop every negative
+  value; before 2026-12-19 our composites/climatologies did, biasing nflh
+  high (2–10% of cells per day). The dailies now carry valid_min = -32766
+  and the code reads nflh without the cut. NASA's R2022.0.3 L2 clamps nflh
+  at ~0 (2024 files have no negatives), unlike earlier processing (down to
+  -0.5).
 
 ### 3.4 Software: OCSSW 8.2.3 (`/srv/yin/dotis/ocssw_pace`, tag V2026.6)
 `area_weighting` fails in `/opt/ocssw` (7.0.3) on the OBPG-cut `.x` L2
@@ -502,6 +526,10 @@ file of a dataset has them, together with the updated dataset XML.
    Check before trusting recent nflh/ABI anomalies: deep-Gulf nflh is
    ~25–40% above the 2015–2020 range from late 2023 on (no step at the
    2021 reprocessing boundary; possibly Aqua orbit drift).
+   Update 2026-12-19: R2022.0.3 (the processing of the recent years)
+   clamps nflh at ~0 while earlier processing kept negatives, which can
+   raise recent means; recheck after the nflh rebuild (NASA FLH mask,
+   negatives kept).
    `pilot/continuity_2021.py`.
 3. DONE 2026-12-16: nightly driver `moda/nightly.py` (CMR fetch, no
    subscriptions) in cron at 06:00 UTC; status email 08:30 UTC reads
@@ -560,8 +588,9 @@ bins the linear values (arithmetic), we take geometric means (stated in
 each variable's `method` attribute; kept by decision 2026-12-18). An
 arithmetic mean of our dailies gives ×0.988 (June 2024) and ×1.002
 (January 2018) instead of ×0.963 and ×0.986. The gap is larger for months
-than for 8 days because a month has more day-to-day variation. nflh is
-higher than NASA's as in the dailies; the gap grows with the window.
+than for 8 days because a month has more day-to-day variation. The nflh
+row is from before 2026-12-19: nflh was high because of the screening and
+the dropped negatives (section 3.3); rebuilt with NASA's FLH mask.
 
 Earlier check vs the legacy 7-day files (test builds for the same
 Monday–Sunday weeks; legacy = medians): MODIS chlor_a ×1.002, r 0.994;

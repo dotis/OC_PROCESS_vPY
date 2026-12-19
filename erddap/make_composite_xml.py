@@ -62,6 +62,9 @@ def summary(stem, per, daily_id):
         s += (" Daily values in STRAYLIGHT_MASK level 2 (straylight only) cells are "
               "excluded, except for par (not affected by straylight). par is all-sky daily "
               "PAR (binned without the cloud mask, as NASA's L3 PAR).")
+        if "nflh" in bands:
+            s += (" nflh and ABI come from a daily pass with NASA's L3 FLH mask (see the "
+                  "daily dataset); negative nflh values are valid data.")
     s += (f" Each composite carries the matching {clim} climatological mean (base {base}, "
           f"per-year means first) as &lt;band&gt;_clim and the anomaly &lt;band&gt;_anom = "
           f"band - clim" + ("; chlor_a_anom_log = log10(chlor_a/chlor_a_clim)." if oc else ".")
