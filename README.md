@@ -296,7 +296,7 @@ User: set up like MODIS SST4, night only, no nflh/ABI.
 | `/mnt/bay2/scratch_moda_v2/` | SSD scratch for l2bin/l3mapgen (per-day dirs, removed after; failed days kept as `failed_A<date>`) | new |
 | `/mnt/bay3/gom/L3_1D_moda_v2/OC/` | SSD working copy of the new dailies (fast reads for clim/composites) | new |
 | `/mnt/bay3/gom/state_moda_v2/daily/` | one JSON per day: inputs, status, pixel counts, run time | new |
-| `/mnt/bay4/pgs_backup/gom/` | backup of `/srv/pgs/rois2/gom` (legacy products, shared L2, csv/time series, parfiles; not the `*_v2` outputs, whose master is `/mnt/bay4/gom`), `scripts/backup_pgs.sh`, weekly cron Sun 12:00 UTC; no deletes, previous versions of changed files in `pgs_backup/changed/<date>/`; `LAST_OK` read by the status email (warning after 8 days). First run started 2026-12-18 (7.49 TB, 213,610 files) | new |
+| `/mnt/bay4/pgs_backup/gom/` | backup of the products on `/srv/pgs/rois2/gom` (legacy L3/MEAN products, csv/time series, parfiles; ~1.1 TiB). Not copied: `L1_*`/`L2_*` (pgs is the L2 store, user 2026-12-19: bay4 holds output products, not L2) and the `*_v2` outputs (master in `/mnt/bay4/gom`). `scripts/backup_pgs.sh`, weekly cron Sun 12:00 UTC; no deletes, previous versions of changed files in `pgs_backup/changed/<date>/`; `LAST_OK` read by the status email (warning after 8 days) | new |
 | `/srv/pgs/rois2/gom/L2_MODA_r2022/OC/` | L2 inputs (shared, read-only for new code) | shared |
 | `/srv/pgs/rois2/gom/L3_1D_moda_v2/OC/` | published copy of the new daily L3 (`moda/publish_pgs.py` catches up after outages; old-py files of the same name are overwritten as days are rebuilt) | new |
 | `/mnt/bay4/gom/L2_moda_sst4_local/{r2022_SST4,sub}` | local mirror of the MODIS-Aqua SST4 L2 (only `*.L2.SST4*`; on bay4 since 2026-12-16) | new |
@@ -510,7 +510,7 @@ file of a dataset has them, together with the updated dataset XML.
    moda and moda_sst4; daily builds; `erddap/push_seashell.sh`. Pin
    `/usr/bin/python3`. No VIIRS-SNPP updates: its record ends 2026-11-02
    (user, 2026-12-16), so vsnpp/vsnpp_sstn are one-time builds.
-4. DONE 2026-12-18: bay4 backup of `/srv/pgs/rois2/gom` (`scripts/backup_pgs.sh`, weekly; section 4 table). Separate from root's rclone backup of `/srv/pgs/gom` to Box (running since 2026-12-08, not ours).
+4. DONE 2026-12-19: storage roles (user): pgs = L2 store (flaky but large), bay4 = output products, seashell = ERDDAP copy of the outputs. New L2 downloads go to pgs nightly (`update_l2_reprocessed.py --pgs`; 13,244 queued granules, 794 GB, copied 2026-12-19). bay4 backup of the pgs products (not L2), `scripts/backup_pgs.sh`, weekly; section 4 table. Separate from root's rclone backup of `/srv/pgs/gom` to Box (running since 2026-12-08, not ours).
 5. SST4 2002-2024 and VIIRS 2012-2024 dailies (VIIRS: replace the 2,734
    outdated 2022-2024 granules first); clim/anom for SST4 and VIIRS.
 6. DONE: ERDDAP datasets for the VIIRS OC dailies; composite XMLs written

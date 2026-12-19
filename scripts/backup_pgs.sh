@@ -1,10 +1,12 @@
 #!/bin/bash
 # backup_pgs.sh - back up /srv/pgs/rois2/gom to the local disk /mnt/bay4/pgs_backup/gom
 #
-# What: everything under /srv/pgs/rois2/gom (legacy products, shared L2
-# inputs, csv/time series, parfiles ...) EXCEPT the new-pipeline output
-# folders whose master copy already lives in /mnt/bay4/gom (L3_*_moda_v2,
-# L3_*_snpp_v2, PILOT_moda_v2).
+# What: the products under /srv/pgs/rois2/gom (legacy L3/MEAN products,
+# csv/time series, parfiles ...). NOT copied:
+#   * L1_* and L2_* folders: pgs is the L2 store (user 2026-12-19: bay4 is
+#     for output products, not L2; L2 can be re-downloaded from NASA).
+#   * the new-pipeline outputs whose master is /mnt/bay4/gom (L3_*_moda_v2,
+#     L3_*_snpp_v2, PILOT_moda_v2).
 #
 # Safety:
 #   * pgs is only read (rsync source); nothing is ever written there.
@@ -17,7 +19,7 @@
 #   * nice/ionice so the nightly pipeline keeps priority.
 #
 # Usage:
-#   scripts/backup_pgs.sh              # run (first run ~6.4 TB, many hours)
+#   scripts/backup_pgs.sh              # run
 #   scripts/backup_pgs.sh --dry-run    # list what would be copied
 # Log: work/logs/backup_pgs_<yyyymmdd>.log
 set -u
@@ -46,6 +48,7 @@ nice -n 15 ionice -c3 rsync -rlt --no-perms --no-owner --no-group \
     --exclude='/L3_MO_moda_v2/' --exclude='/L3_MO_snpp_v2/' \
     --exclude='/L3_CLIM_moda_v2/' --exclude='/L3_CLIM_snpp_v2/' \
     --exclude='/PILOT_moda_v2/' \
+    --exclude='/L1_*/' --exclude='/L2_*/' \
     --exclude='*.part' --exclude='.nfs*' \
     --stats "$@" "$SRC/" "$DST/" >>"$LOG" 2>&1
 rc=$?

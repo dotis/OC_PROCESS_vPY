@@ -311,7 +311,10 @@ def push_pgs(pending):
         return pending
     left = []
     now = dt.datetime.utcnow().strftime("%Y-%m-%dT%H:%M:%SZ")
-    for job in pending:
+    for i, job in enumerate(pending):
+        if i and i % 50 == 0:          # progress survives an interrupted run
+            save_pending(left + pending[i:])
+            log.info("pgs: %d of %d done", i, len(pending))
         try:
             src = f"{LOCAL}/{job['new']}"
             dst = f"{SHARED}/{job['new']}"

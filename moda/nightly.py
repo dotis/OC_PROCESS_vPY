@@ -4,7 +4,8 @@ nightly.py - Nightly fetch from NASA CMR and update of the GOM products.
 
 Replaces the MATLAB/OBPG subscription folders (L2_MODA_sub): new L2 granules
 are found by a CMR search over the GOM box and downloaded straight into the
-local L2 mirror by update_l2_reprocessed.py. Nothing is read from /srv/pgs.
+local L2 mirror by update_l2_reprocessed.py. Nothing is read from /srv/pgs;
+new granules are copied there (--pgs, the L2 store; queued if pgs is down).
 
 Steps (each a subprocess; a failed step is logged and later steps still run
 where they make sense):
@@ -57,13 +58,13 @@ def steps(today):
     w = str(C.NIGHTLY_WORKERS)
     return [
         ("l2_final_moda", [PY, f"{M}/update_l2_reprocessed.py", "--sensor", "moda",
-                           "--start", oc0, "--end", end, "--fill-missing", "--workers", "4"]),
+                           "--start", oc0, "--end", end, "--fill-missing", "--pgs", "--workers", "4"]),
         ("l2_final_sst4", [PY, f"{M}/update_l2_reprocessed.py", "--sensor", "moda_sst4",
-                           "--start", sst0, "--end", end, "--fill-missing", "--workers", "4"]),
+                           "--start", sst0, "--end", end, "--fill-missing", "--pgs", "--workers", "4"]),
         ("l2_nrt_moda", [PY, f"{M}/update_l2_reprocessed.py", "--sensor", "moda",
-                         "--start", nrt0, "--end", end, "--nrt", "--workers", "4"]),
+                         "--start", nrt0, "--end", end, "--nrt", "--pgs", "--workers", "4"]),
         ("l2_nrt_sst4", [PY, f"{M}/update_l2_reprocessed.py", "--sensor", "moda_sst4",
-                         "--start", nrt0, "--end", end, "--nrt", "--workers", "4"]),
+                         "--start", nrt0, "--end", end, "--nrt", "--pgs", "--workers", "4"]),
         ("daily_oc", [PY, f"{M}/make_daily_l3.py", "--start", oc0, "--end", end,
                       "--workers", w, "--newest-first"]),
         ("daily_sst4", [PY, f"{M}/make_daily_sst4.py", "--start", sst0, "--end", end,
