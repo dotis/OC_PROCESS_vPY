@@ -151,7 +151,26 @@ def bin_and_map(flist, work, tag, flaguse, prods, aw=None):
 
 
 def read_var(ds, name):
-    return np.ma.filled(ds[name][:].astype("f8"), np.nan)
+    """Float array, fill -> NaN. nflh is read without the valid_min/valid_max
+    cut (OCSSW's valid_min would drop every negative nflh)."""
+    v = ds[name]
+    if name != "nflh":
+        return np.ma.filled(v[:].astype("f8"), np.nan)
+    v.set_auto_maskandscale(False)
+    raw = v[:]
+    out = raw.astype("f8") * float(getattr(v, "scale_factor", 1.0)) \
+        + float(getattr(v, "add_offset", 0.0))
+    if hasattr(v, "_FillValue"):
+        out[raw == v._FillValue] = np.nan
+    v.set_auto_maskandscale(True)
+    return out
+
+
+def calc_abi(nflh, g):
+    with np.errstate(invalid="ignore", divide="ignore"):
+        abi = nflh / (1.0 + (g - 0.0015) * 80.0)
+    abi[(abi <= -0.5) | (abi >= 100.0)] = np.nan
+    return abi
 
 
 # ---------------------------------------------------------------- output
@@ -192,12 +211,15 @@ def write_daily(path, l3ms, stray, abi, ymd, inputs):
             o[:] = s[:]                      # copy packed values unchanged
             if p == "par" and "par" in srcs:
                 o.comment = C.PAR_COMMENT
+            if p == "nflh":
+                o.valid_min = np.int16(C.NFLH_VALID_MIN)
+                o.comment = C.FLH_COMMENT
         if P["abi"]:
             a = out.createVariable("ABI", "f4", ("lat", "lon"), zlib=True,
                                    complevel=4, shuffle=True, fill_value=np.float32(-32767.0))
             a.long_name = "Algal Bloom Index"
             a.units = "W m^-2 um^-1 sr^-1"
-            a.comment = "ABI = nflh / (1 + (Rrs_547 - 0.0015) * 80) (Hu and Feng 2016)"
+            a.comment = ABI_COMMENT
             a[:] = np.where(np.isfinite(abi), abi, -32767.0).astype("f4")
         m = out.createVariable("STRAYLIGHT_MASK", "i1", ("lat", "lon"), zlib=True,
                                complevel=4, shuffle=True, fill_value=np.int8(-1))
@@ -225,6 +247,7 @@ def write_daily(path, l3ms, stray, abi, ymd, inputs):
             time_coverage_end=day.strftime("%Y-%m-%dT23:59:59Z"),
             l2bin_flaguse=C.FLAGUSE,
             l2bin_flaguse_par=C.PAR_FLAGUSE,
+            l2bin_flaguse_flh=C.FLH_FLAGUSE,
             l2bin_area_weighting=np.int32(P["area_weighting"]),
             l2bin_pass_groups="; ".join(f"{t}: {','.join(v)}"
                                         for t, v in P["bin_groups"].items()),
@@ -261,8 +284,12 @@ EMPTY_BAND = {
         long_name="Normalized Fluorescence Line Height",
         scale_factor=np.float32(8.5e-05), add_offset=np.float32(2.25),
         units="W m^-2 um^-1 sr^-1",
-        valid_min=np.int16(-26470), valid_max=np.int16(32352))),
+        valid_min=np.int16(C.NFLH_VALID_MIN), valid_max=np.int16(32352))),
 }
+
+ABI_COMMENT = ("ABI = nflh / (1 + (Rrs_547 - 0.0015) * 80) (Hu and Feng 2016); "
+               "nflh and Rrs_547 from the flh pass (NASA's L3 FLH mask, see "
+               "nflh:comment). Values <= -0.5 or >= 100 set to fill.")
 
 
 def write_empty_band(out, p):
@@ -346,7 +373,7 @@ def build_day(ymd, force=False):
                                     P["bin_groups"]["main"])}
         if "flh" in P["bin_groups"]:
             try:
-                l3ms["flh"] = bin_and_map(flist, work, "flh", C.FLAGUSE,
+                l3ms["flh"] = bin_and_map(flist, work, "flh", C.FLH_FLAGUSE,
                                           P["bin_groups"]["flh"])
             except EmptyDay:
                 l3ms["flh"] = None
@@ -385,9 +412,7 @@ def build_day(ymd, force=False):
         stray[valid & ~has_clean] = C.STRAY_ONLY
         stray[valid & has_clean & ~same] = C.STRAY_MIXED
         stray[valid & same] = C.STRAY_CLEAN
-        with np.errstate(invalid="ignore", divide="ignore"):
-            abi = nflh / (1.0 + (g - 0.0015) * 80.0)
-        abi[(abi <= -0.5) | (abi >= 100.0)] = np.nan
+        abi = calc_abi(nflh, g)
 
         name = out_name(ymd)
         fast = f"{P['fast']}/{name}"
@@ -400,6 +425,8 @@ def build_day(ymd, force=False):
                   empty_passes=[t for t, f in l3ms.items() if f is None])
         if "par" in P["bin_groups"]:
             st["par_pass"] = C.PAR_FLAGUSE
+        if "flh" in P["bin_groups"]:
+            st["flh_pass"] = C.FLH_FLAGUSE
     except EmptyDay as e:
         st.update(status="empty", note=str(e))
     except Exception as e:  # noqa: BLE001 - recorded, retried next run
@@ -521,6 +548,115 @@ def patch_par(ymd, force=False):
     return res
 
 
+# ---------------------------------------------------------------- nflh-only update
+def write_flh_update(src_path, out_path, flh_l3m):
+    """Fresh copy of a daily file with nflh (packed values copied from the
+    flh pass) and ABI replaced; everything else copied as stored.
+    flh_l3m None = the flh pass was empty: nflh and ABI written as fill."""
+    tmp = out_path + ".part"
+    if os.path.exists(tmp):
+        os.remove(tmp)
+    with Dataset(src_path) as src, Dataset(tmp, "w", format="NETCDF4") as out:
+        new = Dataset(flh_l3m) if flh_l3m else None
+        if new is not None:
+            if (len(new.dimensions["lat"]), len(new.dimensions["lon"])) != src["nflh"].shape:
+                raise RuntimeError("flh pass grid differs")
+            abi = calc_abi(read_var(new, "nflh"), read_var(new, "Rrs_547"))
+        for name, dim in src.dimensions.items():
+            out.createDimension(name, len(dim))
+        for name, v in src.variables.items():
+            att = {k: v.getncattr(k) for k in v.ncattrs()}
+            fill = att.pop("_FillValue", None)
+            o = out.createVariable(name, v.dtype, v.dimensions, zlib=True,
+                                   complevel=4, shuffle=True, fill_value=fill)
+            v.set_auto_maskandscale(False)
+            o.set_auto_maskandscale(False)
+            if name == "nflh":
+                att.update(comment=C.FLH_COMMENT, valid_min=np.int16(C.NFLH_VALID_MIN))
+                o.setncatts(att)
+                if new is None:
+                    o[:] = fill
+                    continue
+                n = new["nflh"]
+                for k in ("scale_factor", "add_offset", "_FillValue"):
+                    if not np.array_equal(n.getncattr(k), v.getncattr(k)):
+                        raise RuntimeError(f"nflh packing differs ({k})")
+                n.set_auto_maskandscale(False)
+                o[:] = n[:]
+            elif name == "ABI":
+                att["comment"] = ABI_COMMENT
+                o.setncatts(att)
+                if new is None:
+                    o[:] = fill
+                else:
+                    o[:] = np.where(np.isfinite(abi), abi, fill).astype(v.dtype)
+            else:
+                o.setncatts(att)
+                o[:] = v[:]
+        g = {k: src.getncattr(k) for k in src.ncattrs()}
+        g.update(l2bin_flaguse_flh=C.FLH_FLAGUSE,
+                 flh_updated=dt.datetime.utcnow().strftime("%Y-%m-%dT%H:%M:%SZ"),
+                 flh_updated_note=(
+                     "nflh and ABI replaced by the flh pass with NASA's L3 FLH "
+                     "mask (make_daily_l3.py --flh-only); other bands unchanged. "
+                     "nflh/ABI _clim/_anom are recomputed by add_anomalies.py."))
+        out.setncatts(g)
+        if new is not None:
+            new.close()
+    with Dataset(tmp) as ds:                       # read-back check
+        for name in ds.variables:
+            ds[name][(0,) * ds[name].ndim]
+    os.replace(tmp, out_path)
+
+
+def patch_flh(ymd, force=False):
+    """Re-bin the flh pass only (C.FLH_FLAGUSE) and update an existing daily
+    file. Only for days built OK from the same inputs; others need a normal build."""
+    t0 = time.time()
+    name = out_name(ymd)
+    fast = f"{P['fast']}/{name}"
+    try:
+        with open(state_path(ymd)) as f:
+            st = json.load(f)
+    except (OSError, ValueError):
+        return dict(date=ymd, status="skip", reason="no-state")
+    if st.get("status") != "ok" or not os.path.exists(fast):
+        return dict(date=ymd, status="skip", reason=f"status-{st.get('status')}")
+    if st.get("flh_pass") == C.FLH_FLAGUSE and not force:
+        return dict(date=ymd, status="skip", reason="flh-current")
+    inputs, bad = check_inputs(day_inputs(ymd))
+    if [os.path.basename(f) for f in inputs] != st.get("inputs"):
+        return dict(date=ymd, status="skip", reason="inputs-changed (needs full build)")
+    work = f"{C.SCRATCH_ROOT}/flh_{P['letter']}{ymd}_{os.getpid()}"
+    C.safe_rmtree(work)
+    os.makedirs(work)
+    res = dict(date=ymd)
+    try:
+        flist = f"{work}/flist.txt"
+        with open(flist, "w") as f:
+            f.write("\n".join(inputs) + "\n")
+        try:
+            l3m = bin_and_map(flist, work, "flh", C.FLH_FLAGUSE, P["bin_groups"]["flh"])
+        except EmptyDay:
+            l3m = None
+        write_flh_update(fast, fast, l3m)          # fast.part -> rename (src closed first)
+        copy_atomic(fast, f"{P['master']}/{name}")
+        st["published"] = publish(fast, name)
+        st.update(flh_pass=C.FLH_FLAGUSE, flh_empty=l3m is None,
+                  flh_updated=dt.datetime.utcnow().strftime("%Y-%m-%dT%H:%M:%SZ"))
+        tmp = state_path(ymd) + ".part"
+        with open(tmp, "w") as f:
+            json.dump(st, f, indent=1)
+        os.replace(tmp, state_path(ymd))
+        res.update(status="ok", published=st["published"])
+    except Exception as e:  # noqa: BLE001 - day left as it was
+        res.update(status="failed", error=str(e)[-2000:])
+    finally:
+        C.safe_rmtree(work)
+    res["seconds"] = round(time.time() - t0, 1)
+    return res
+
+
 # ---------------------------------------------------------------- main
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__,
@@ -534,9 +670,13 @@ def main(argv=None):
     ap.add_argument("--sensor", default="moda", choices=sorted(C.OC_DAILY))
     ap.add_argument("--par-only", action="store_true",
                     help="re-bin par only (all-sky) into existing daily files")
+    ap.add_argument("--flh-only", action="store_true",
+                    help="re-bin the flh pass (nflh, ABI) with NASA's FLH mask into existing daily files")
     args = ap.parse_args(argv)
 
     configure(args.sensor)
+    if args.flh_only and "flh" not in P["bin_groups"]:
+        ap.error(f"--flh-only: sensor {args.sensor} has no flh pass")
     C.check_mounts()
     for d in (P["master"], P["fast"], P["state"], C.SCRATCH_ROOT,
               C.LOG_DIR, C.LOCK_DIR):
@@ -568,7 +708,7 @@ def main(argv=None):
 
     counts = {}
     with cf.ProcessPoolExecutor(max_workers=args.workers) as pool:
-        fn = patch_par if args.par_only else build_day
+        fn = patch_par if args.par_only else (patch_flh if args.flh_only else build_day)
         futs = {pool.submit(fn, d, args.force): d for d in days}
         for fut in cf.as_completed(futs):
             try:
@@ -576,8 +716,8 @@ def main(argv=None):
             except Exception as e:  # noqa: BLE001
                 st = dict(date=futs[fut], status="failed", error=str(e))
             counts[st["status"]] = counts.get(st["status"], 0) + 1
-            if st["status"] == "skip" and args.par_only and st.get("reason") not in (
-                    "par-current", "no-state", "status-empty"):
+            if st["status"] == "skip" and (args.par_only or args.flh_only) and st.get("reason") not in (
+                    "par-current", "flh-current", "no-state", "status-empty"):
                 log.info("%s skip %s", st["date"], st["reason"])
             if st["status"] != "skip":
                 log.info("%s %s %s", st["date"], st["status"],

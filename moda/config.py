@@ -108,6 +108,21 @@ PAR_COMMENT = (
     "All-sky daily PAR: binned in its own l2bin pass with flaguse="
     + PAR_FLAGUSE + " (as NASA's L3 PAR), so cloudy pixels are included. "
     "Other bands use flaguse=" + FLAGUSE + " (clear sky only).")
+# nflh (and ABI, computed from nflh + Rrs_547 of the same pass) use NASA's
+# L3 FLH mask (user 2026-12-19): with our 3 flags nflh was +11..+26% vs
+# NASA 8D (r ~0.75), driven by straylight, high angles and atmospheric-
+# correction warnings; with these 19 flags +0.2..+1.6%, r 0.96
+# (pilot/nflh_flag_test.py), at ~10-25% fewer cells. chlor_a/Kd/Rrs keep
+# FLAGUSE (they agree with NASA within ~1%).
+FLH_FLAGUSE = ("ATMFAIL,LAND,HILT,HISATZEN,STRAYLIGHT,CLDICE,COCCOLITH,LOWLW,"
+               "CHLWARN,CHLFAIL,NAVWARN,MAXAERITER,ATMWARN,HISOLZEN,NAVFAIL,"
+               "FILTER,HIGLINT,PRODWARN,MODGLINT")    # = NASA L3m FLH l2_flag_names
+FLH_COMMENT = (
+    "Binned in its own l2bin pass with NASA's L3 FLH mask, flaguse="
+    + FLH_FLAGUSE + " (nflh is very sensitive to straylight and imperfect "
+    "atmospheric correction). Negative values are valid data (kept, as in "
+    "NASA's products). Other bands use flaguse=" + FLAGUSE + ".")
+NFLH_VALID_MIN = -32766          # packed; keeps negatives (OCSSW's -26470 = +0.00005)
 BIN_GROUPS = {"main": ["chlor_a", "Kd_490", "Rrs_667", "par"],
               "flh": ["nflh", "Rrs_547"],
               "par": ["par"]}
