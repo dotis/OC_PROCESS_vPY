@@ -591,6 +591,10 @@ arithmetic mean of our dailies gives ×0.988 (June 2024) and ×1.002
 than for 8 days because a month has more day-to-day variation. The nflh
 row is from before 2026-12-19: nflh was high because of the screening and
 the dropped negatives (section 3.3); rebuilt with NASA's FLH mask.
+After the rebuild (2026-12-20, same windows, production composites):
+nflh 8D +0.9% (+0.2 to +1.9%), r 0.96–0.98, coverage 0.91–0.97; MO +2.4%
+(+2.0 to +4.5%), r 0.97–0.98, coverage 0.98. chlor_a, Kd_490, Rrs_667 and
+par unchanged (`composite_compare/moda/prod_<8D|MO>_flh/`).
 
 Earlier check vs the legacy 7-day files (test builds for the same
 Monday–Sunday weeks; legacy = medians): MODIS chlor_a ×1.002, r 0.994;
