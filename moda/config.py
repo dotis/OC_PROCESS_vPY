@@ -267,6 +267,7 @@ STRAY_RULE = ("Daily values in STRAYLIGHT_MASK level 2 (straylight only) "
               " (not affected by straylight; NASA does not screen it); "
               "level 1 (mixed) included.")
 PACE_START = "2024-03-05"                 # PACE OCI first L2 (CMR)
+OLCI_START = "2016-04-01"                 # OLCI S3A first EFR L2 (S3B from 2018-04-25)
 NIGHTLY_PACE_NRT_DAYS = 60               # NRT window for PACE (finals lag weeks)
 CLIM_VERSION = "clim_v3"                 # bump when the method changes (v3 2026-12-19: nflh/ABI NASA FLH mask, negatives kept)
                                          # v2: all-sky par, par not straylight-screened

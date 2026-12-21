@@ -23,8 +23,9 @@ where they make sense):
                  over the same windows: a window is rebuilt only when one of
                  its daily files changed (or a new day arrived).
   6. ERDDAP      erddap/push_seashell.sh (rsync -u: changed files only).
-  7. PACE L2     fetch_l2_subset.py, PACE OCI AOP/BGC/IOP cut to the florida
-                 box, stored on pgs (finals over the record, then NRT).
+  7. PACE/OLCI   fetch_l2_subset.py, PACE OCI AOP/BGC/IOP and OLCI S3A/S3B EFR
+     L2          OC cut to the florida box, stored on pgs (finals over the
+                 record, then NRT).
 A summary goes to work/status/nightly_last.json (read by the status email).
 
 Windows (config, NIGHTLY_*): NASA's MODIS OC finals run ~6-7 months behind
@@ -93,6 +94,13 @@ def steps(today):
           "--start", C.PACE_START if not nrt else d(C.NIGHTLY_PACE_NRT_DAYS),
           "--end", end, "--workers", "4"] + (["--nrt"] if nrt else []))
         for prod in ("pace_aop", "pace_bgc", "pace_iop") for nrt in (False, True)
+    ] + [
+        # OLCI S3A/S3B EFR L2 OC, same scheme, into the existing florida folders
+        (f"l2_{prod}{'_nrt' if nrt else ''}",
+         [PY, f"{M}/fetch_l2_subset.py", "--product", prod, "--region", "florida",
+          "--start", C.OLCI_START if not nrt else d(C.NIGHTLY_PACE_NRT_DAYS),
+          "--end", end, "--workers", "4"] + (["--nrt"] if nrt else []))
+        for prod in ("olci_s3a", "olci_s3b") for nrt in (False, True)
     ]
 
 

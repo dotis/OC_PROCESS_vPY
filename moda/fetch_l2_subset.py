@@ -57,8 +57,10 @@ PRODUCTS = {
     "pace_aop": dict(final="PACE_OCI_L2_AOP", nrt="PACE_OCI_L2_AOP_NRT", dir="L2_pace_v2/AOP"),
     "pace_bgc": dict(final="PACE_OCI_L2_BGC", nrt="PACE_OCI_L2_BGC_NRT", dir="L2_pace_v2/BGC"),
     "pace_iop": dict(final="PACE_OCI_L2_IOP", nrt="PACE_OCI_L2_IOP_NRT", dir="L2_pace_v2/IOP"),
-    "olci_s3a": dict(final="OLCIS3A_L2_EFR_OC", nrt="OLCIS3A_L2_EFR_OC_NRT", dir="L2_olci_s3a_v2/OC"),
-    "olci_s3b": dict(final="OLCIS3B_L2_EFR_OC", nrt="OLCIS3B_L2_EFR_OC_NRT", dir="L2_olci_s3b_v2/OC"),
+    # OLCI: fill in the existing florida folders (user 2026-12-21; they hold
+    # full granules from the legacy MATLAB fetch, now stopped; new ones are cut)
+    "olci_s3a": dict(final="OLCIS3A_L2_EFR_OC", nrt="OLCIS3A_L2_EFR_OC_NRT", dir="L2_OLCIS3A_R2022_0/OC"),
+    "olci_s3b": dict(final="OLCIS3B_L2_EFR_OC", nrt="OLCIS3B_L2_EFR_OC_NRT", dir="L2_OLCIS3B_R2022_0/OC"),
 }
 OCSSW_ENV = dict(os.environ, OCSSWROOT=C.OCSSWROOT,
                  OCDATAROOT=os.path.join(C.OCSSWROOT, "share"))
@@ -87,11 +89,10 @@ def cmr_granules(short_name, box, start, end):
                     raise
                 time.sleep(20 * (attempt + 1))
         for it in items:
-            name = it["umm"]["GranuleUR"]
             urls = [u["URL"] for u in it["umm"].get("RelatedUrls", [])
                     if u.get("Type") == "GET DATA" and u["URL"].endswith(".nc")]
-            if urls:
-                out.append((name, urls[0]))
+            if urls:            # file name from the link (OLCI GranuleURs differ:
+                out.append((os.path.basename(urls[0]), urls[0]))   # OLCIS3A_L2_EFR_OC_<file>_2022.0)
         if len(items) < 2000:
             return out
         page += 1
