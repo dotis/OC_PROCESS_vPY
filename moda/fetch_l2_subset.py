@@ -38,7 +38,6 @@ import re
 import shutil
 import subprocess
 import sys
-import threading
 import time
 
 import requests
@@ -63,7 +62,7 @@ PRODUCTS = {
 }
 OCSSW_ENV = dict(os.environ, OCSSWROOT=C.OCSSWROOT,
                  OCDATAROOT=os.path.join(C.OCSSWROOT, "share"))
-_lock = threading.Lock()
+_session = None                     # one login session per worker process
 
 
 # ---------------------------------------------------------------- CMR
@@ -104,20 +103,43 @@ def granule_key(name):
 
 
 # ---------------------------------------------------------------- one granule
-def download(url, dest):
-    tmp = dest + ".part"
-    for attempt in range(4):
+def session():
+    """Per-process session: the Earthdata login cookie is reused, so each
+    download does not go through the login redirect again (502s seen when
+    every download logged in)."""
+    global _session
+    if _session is None:
+        _session = requests.Session()
+    return _session
+
+
+GETFILE = "https://oceandata.sci.gsfc.nasa.gov/getfile/"
+
+
+def _get(url, tmp, tries, wait):
+    for attempt in range(tries):
         try:
-            with requests.get(url, stream=True, timeout=(30, 600)) as r:
+            with session().get(url, stream=True, timeout=(30, 600)) as r:
                 r.raise_for_status()
                 with open(tmp, "wb") as fh:
                     for chunk in r.iter_content(1 << 20):
                         fh.write(chunk)
-            break
+            return
         except requests.RequestException:
-            if attempt == 3:
+            if attempt == tries - 1:
                 raise
-            time.sleep(30 * (attempt + 1))
+            time.sleep(wait * (attempt + 1))
+
+
+def download(url, dest):
+    """Cloud (CMR) link first; some granules return 502 there every time
+    (2026-12-21, e.g. PACE_OCI.20240408T181326) while OB.DAAC's getfile
+    server delivers them, so getfile is the fallback."""
+    tmp = dest + ".part"
+    try:
+        _get(url, tmp, 2, 30)
+    except requests.RequestException:
+        _get(GETFILE + os.path.basename(dest), tmp, 4, 60)
     with open(tmp, "rb") as fh:
         if fh.read(8) != b"\x89HDF\r\n\x1a\n":
             os.remove(tmp)
@@ -240,7 +262,7 @@ def main():
 
     new = not os.path.exists(f"{stem}.csv")
     counts = {}
-    with open(f"{stem}.csv", "a", newline="") as fh, cf.ThreadPoolExecutor(args.workers) as ex:
+    with open(f"{stem}.csv", "a", newline="") as fh, cf.ProcessPoolExecutor(args.workers) as ex:   # HDF5 is not thread-safe
         w = csv.writer(fh)
         if new:
             w.writerow(["utc", "granule", "status", "detail", "removed"])
@@ -258,7 +280,7 @@ def main():
                         os.remove(f"{dest}/{o}")
                         removed.append(o)
             elif status == "no-overlap":
-                with _lock, open(f"{stem}.no_overlap.txt", "a") as nf:
+                with open(f"{stem}.no_overlap.txt", "a") as nf:
                     nf.write(name + "\n")
             counts[status] = counts.get(status, 0) + 1
             w.writerow([dt.datetime.utcnow().strftime("%Y-%m-%dT%H:%M:%SZ"), name, status,

@@ -23,6 +23,8 @@ where they make sense):
                  over the same windows: a window is rebuilt only when one of
                  its daily files changed (or a new day arrived).
   6. ERDDAP      erddap/push_seashell.sh (rsync -u: changed files only).
+  7. PACE L2     fetch_l2_subset.py, PACE OCI AOP/BGC/IOP cut to the florida
+                 box, stored on pgs (finals over the record, then NRT).
 A summary goes to work/status/nightly_last.json (read by the status email).
 
 Windows (config, NIGHTLY_*): NASA's MODIS OC finals run ~6-7 months behind
@@ -81,6 +83,16 @@ def steps(today):
         for sen, start in (("moda", oc0), ("moda_sst4", sst0)) for per in ("8D", "MO")
     ] + [
         ("push", [os.path.join(C.CODE_DIR, "erddap", "push_seashell.sh")]),
+    ] + [
+        # PACE OCI L2 (florida box, cut files on pgs; user 2026-12-21). Finals
+        # over the whole record (CMR listing + skip of stored files is cheap;
+        # catches reprocessing and earlier failures), then NRT for the days
+        # the finals do not cover yet. After the push: PACE is L2 only so far.
+        (f"l2_{prod}{'_nrt' if nrt else ''}",
+         [PY, f"{M}/fetch_l2_subset.py", "--product", prod, "--region", "florida",
+          "--start", C.PACE_START if not nrt else d(C.NIGHTLY_PACE_NRT_DAYS),
+          "--end", end, "--workers", "4"] + (["--nrt"] if nrt else []))
+        for prod in ("pace_aop", "pace_bgc", "pace_iop") for nrt in (False, True)
     ]
 
 
