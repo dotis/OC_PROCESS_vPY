@@ -554,12 +554,11 @@ file of a dataset has them, together with the updated dataset XML.
      and build NOAA-20 and NOAA-21 (L2 fetch after PACE/OLCI) on 750 m.
    - OLCI at 300 m, on a new `south_fl` region (the whole Gulf at 300 m
      is too big and slow). Extent: keep the current OLCI products' extent
-     (see the open question below).
-   - Open: three OLCI extents exist now: the published daily means
-     (`florida/MEAN_1D_OLCI`, ERDDAP `s3a/s3b_olci_1d_florida`)
-     83.25-79.75W, 24.0-26.25N; the legacy mosaics (`florida/L3_1D_OLCI`)
-     89-79.36W, 24-30.2N; the old-python `sfl/L3_1D_s3a_v2` 89-78.5W,
-     24-31N. The new OLCI L2 cuts stop at 79.5W.
+     = the published OLCI daily means (`florida/MEAN_1D_OLCI`, ERDDAP
+     `s3a/s3b_olci_1d_florida`): 83.25-79.75W, 24.0-26.25N (user
+     2026-12-22). Inside the florida L2 cut box, so no re-fetch needed.
+     Not chosen: legacy mosaics (89-79.36W, 24-30.2N), old-python
+     `sfl/L3_1D_s3a_v2` (89-78.5W, 24-31N).
 
 ## 6f. Composites (`moda/make_composite.py`)
 
