@@ -544,6 +544,23 @@ file of a dataset has them, together with the updated dataset XML.
 6. DONE: ERDDAP datasets for the VIIRS OC dailies; composite XMLs written
    (live once the seashell folders exist, section 6e).
 
+7. DONE 2026-12-22: PACE and OLCI L2 for the florida box (-89..-79.5W,
+   24..31N), `moda/fetch_l2_subset.py` (CMR + `l2extract` cut, stored on
+   pgs), in the nightly run. PACE V3.2 AOP/BGC/IOP in
+   `florida/L2_pace_v2/`; OLCI S3A/S3B EFR L2 OC filled into the existing
+   `florida/L2_OLCIS3{A,B}_R2022_0/OC`. Next: PACE/OLCI L3 dailies.
+8. Grids (user 2026-12-22), after the current sensors are done:
+   - VIIRS at its native 750 m: rebuild VIIRS-SNPP OC/SST on a 750 m grid,
+     and build NOAA-20 and NOAA-21 (L2 fetch after PACE/OLCI) on 750 m.
+   - OLCI at 300 m, on a new `south_fl` region (the whole Gulf at 300 m
+     is too big and slow). Extent: keep the current OLCI products' extent
+     (see the open question below).
+   - Open: three OLCI extents exist now: the published daily means
+     (`florida/MEAN_1D_OLCI`, ERDDAP `s3a/s3b_olci_1d_florida`)
+     83.25-79.75W, 24.0-26.25N; the legacy mosaics (`florida/L3_1D_OLCI`)
+     89-79.36W, 24-30.2N; the old-python `sfl/L3_1D_s3a_v2` 89-78.5W,
+     24-31N. The new OLCI L2 cuts stop at 79.5W.
+
 ## 6f. Composites (`moda/make_composite.py`)
 
 8-day and monthly composites from the daily files (decided 2026-12-17/18).
