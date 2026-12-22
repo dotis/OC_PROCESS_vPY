@@ -180,6 +180,10 @@ def process(name, url, dest_dir, box, scratch):
         pl = pixline(full, box)
         if pl is None:
             return "no-overlap", ""
+        if pl["epixl"] <= pl["spixl"] or pl["eline"] <= pl["sline"]:
+            # box touches only the last pixel column/line of the swath:
+            # l2extract cannot cut a 1-pixel strip (2026-12-22, 4 PACE granules)
+            return "no-overlap", f"1-pixel edge sliver {pl}"
         cut = f"{work}/cut.nc"
         p = subprocess.run([f"{C.OCSSWROOT}/bin/l2extract", f"ifile={full}", f"ofile={cut}",
                             f"spix={pl['spixl']}", f"epix={pl['epixl']}",
