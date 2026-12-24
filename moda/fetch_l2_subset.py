@@ -19,7 +19,8 @@ granule is removed. A file whose version differs from CMR's current one is
 replaced the same way (the old file is removed after the new one is in place).
 
 Products (--product): pace_aop (all Rrs bands), pace_bgc, pace_iop,
-olci_s3a, olci_s3b (NASA EFR full-resolution L2 OC). --nrt uses the NRT
+olci_s3a, olci_s3b (NASA EFR full-resolution L2 OC), noaa20_oc,
+noaa21_oc (VIIRS L2 OC; use --region gom). --nrt uses the NRT
 collection (for the days the finals do not cover yet).
 
 Usage:
@@ -50,8 +51,10 @@ log = logging.getLogger("l2subset")
 CMR = "https://cmr.earthdata.nasa.gov/search/granules.umm_json"
 
 # region boxes: west, south, east, north (user 2026-12-21: florida)
-REGIONS = {"florida": (-89.0, 24.0, -79.5, 31.0)}
-REGION_ROOT = {"florida": "/srv/pgs/rois2/florida"}
+# gom = the GOM product box (config.BOX), for NOAA-20/21 (user 2026-12-24)
+REGIONS = {"florida": (-89.0, 24.0, -79.5, 31.0),
+           "gom": (C.BOX["west"], C.BOX["south"], C.BOX["east"], C.BOX["north"])}
+REGION_ROOT = {"florida": "/srv/pgs/rois2/florida", "gom": C.PGS_ROOT}
 
 PRODUCTS = {
     "pace_aop": dict(final="PACE_OCI_L2_AOP", nrt="PACE_OCI_L2_AOP_NRT", dir="L2_pace_v2/AOP"),
@@ -61,6 +64,12 @@ PRODUCTS = {
     # full granules from the legacy MATLAB fetch, now stopped; new ones are cut)
     "olci_s3a": dict(final="OLCIS3A_L2_EFR_OC", nrt="OLCIS3A_L2_EFR_OC_NRT", dir="L2_OLCIS3A_R2022_0/OC"),
     "olci_s3b": dict(final="OLCIS3B_L2_EFR_OC", nrt="OLCIS3B_L2_EFR_OC_NRT", dir="L2_OLCIS3B_R2022_0/OC"),
+    # VIIRS NOAA-20 (JPSS1, R2022.0, from 2017-11-29) and NOAA-21 (JPSS2,
+    # R2025.0, from 2022-11-10) L2 OC, region gom (user 2026-12-24). No L2 SST
+    # from OB.DAAC for these two (J1 final SST has no granules in CMR, its NRT
+    # ended 2026-02-12; J2 has none).
+    "noaa20_oc": dict(final="VIIRSJ1_L2_OC", nrt="VIIRSJ1_L2_OC_NRT", dir="L2_VJ1_r2022/OC"),
+    "noaa21_oc": dict(final="VIIRSJ2_L2_OC", nrt="VIIRSJ2_L2_OC_NRT", dir="L2_VJ2_r2025/OC"),
 }
 OCSSW_ENV = dict(os.environ, OCSSWROOT=C.OCSSWROOT,
                  OCDATAROOT=os.path.join(C.OCSSWROOT, "share"))
