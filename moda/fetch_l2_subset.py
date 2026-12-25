@@ -162,8 +162,13 @@ def pixline(path, box):
     p = subprocess.run([f"{C.OCSSWROOT}/bin/lonlat2pixline", path, str(w), str(s), str(e), str(n)],
                        capture_output=True, text=True, env=OCSSW_ENV, timeout=600)
     vals = dict(re.findall(r"^(sline|eline|spixl|epixl)=(\d+)$", p.stdout, re.M))
-    if len(vals) < 4:
+    if p.returncode == 100:           # lonlat2pixline: box not in the granule
         return None
+    if len(vals) < 4:
+        # anything else is an error, not "no overlap" (2026-12-25: NOAA-21
+        # crashed, rc=134, missing share/viirs/j2, and all 4,781 granules
+        # were recorded as no-overlap)
+        raise RuntimeError(f"lonlat2pixline rc={p.returncode}: {(p.stdout + p.stderr)[-300:]}")
     return {k: int(v) for k, v in vals.items()}
 
 
