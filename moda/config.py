@@ -266,6 +266,17 @@ STRAY_RULE = ("Daily values in STRAYLIGHT_MASK level 2 (straylight only) "
               "cells excluded, except for " + ", ".join(STRAY_EXEMPT_BANDS) +
               " (not affected by straylight; NASA does not screen it); "
               "level 1 (mixed) included.")
+# ---------------------------------------------------------------- PACE daily (florida)
+# Same 1/96 deg grid as MODIS (user 2026-12-25): the florida box edges are
+# MODIS GOM grid lines, so the PACE grid is rows 0-671, cols 864-1775 of it.
+# Same masking scheme as MODIS (user 2026-12-25): FLAGUSE for the products,
+# NASA's FLH mask for nflh/ABI, 3-level STRAYLIGHT_MASK.
+PACE_BOX = dict(west=-89.0, south=24.0, east=-79.5, north=31.0)
+PACE_L2_ROOT = "/srv/pgs/rois2/florida/L2_pace_v2"
+PACE_MASTER = "/mnt/bay4/florida/L3_1D_pace_v2"        # + /OC_<AOP|BGC|IOP>
+PACE_PGS = "/srv/pgs/rois2/florida/L3_1D_pace_v2"      # published copy
+PACE_STATE = "/mnt/bay3/florida/state_pace_v2"
+PACE_AREA_WEIGHTING = 3                                 # as MODIS OC
 PACE_START = "2024-03-05"                 # PACE OCI first L2 (CMR)
 OLCI_START = "2016-04-01"                 # OLCI S3A first EFR L2 (S3B from 2018-04-25)
 NIGHTLY_PACE_NRT_DAYS = 60               # NRT window for PACE (finals lag weeks)
