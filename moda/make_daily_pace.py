@@ -20,7 +20,8 @@ Masking (user 2026-12-25: same scheme as MODIS):
 l2bin drops a pixel from every product of a pass when one product is
 invalid, so each product gets its own pass (AOP: Rrs, all 172 bands, one
 pass). Passes per file:
-  AOP: Rrs (3-D, 172 wavelengths), flh pass nflh + Rrs_547 -> nflh, ABI
+  AOP: Rrs (3-D, 172 wavelengths), avw (apparent visible wavelength),
+       flh pass nflh + Rrs_547 -> nflh, ABI
   BGC: chlor_a, carbon_phyto, poc, pic
   IOP: aph_442, adg_442, bbp_442, bbp_s (bbp spectral slope)
        (OCI band 442 nm; the user asked for "443")
@@ -61,6 +62,7 @@ log = logging.getLogger("pace_daily")
 PROFILES = {
     "aop": dict(dir="AOP", ref=("main", "Rrs", 547.0), passes={
         "main": (C.FLAGUSE, ["Rrs"], ["Rrs"]),
+        "avw": (C.FLAGUSE, ["avw"], ["avw"]),       # user 2026-12-26
         "flh": (C.FLH_FLAGUSE, ["nflh", "Rrs_547"], ["nflh"])}, abi=True),
     "bgc": dict(dir="BGC", ref=("main", "chlor_a", None), passes={
         "main": (C.FLAGUSE, ["chlor_a"], ["chlor_a"]),
