@@ -26,6 +26,8 @@ where they make sense):
   7. PACE/OLCI   fetch_l2_subset.py, PACE OCI AOP/BGC/IOP and OLCI S3A/S3B EFR
      L2          OC cut to the florida box, stored on pgs (finals over the
                  record, then NRT).
+  8. PACE daily  make_daily_pace.py aop/bgc/iop (florida, changed days only).
+  9. NOAA-20/21  fetch_l2_subset.py VIIRS L2 OC, GOM box, on pgs.
 A summary goes to work/status/nightly_last.json (read by the status email).
 
 Windows (config, NIGHTLY_*): NASA's MODIS OC finals run ~6-7 months behind
@@ -101,6 +103,21 @@ def steps(today):
           "--start", C.OLCI_START if not nrt else d(C.NIGHTLY_PACE_NRT_DAYS),
           "--end", end, "--workers", "4"] + (["--nrt"] if nrt else []))
         for prod in ("olci_s3a", "olci_s3b") for nrt in (False, True)
+    ] + [
+        # PACE daily L3, florida (user 2026-12-25): whole record; a day is
+        # rebuilt only when its input granules changed (new day, NRT -> final)
+        (f"daily_pace_{prod}", [PY, f"{M}/make_daily_pace.py", "--product", prod,
+                                "--start", C.PACE_START, "--end", end,
+                                "--workers", w, "--newest-first"])
+        for prod in ("aop", "bgc", "iop")
+    ] + [
+        # NOAA-20 / NOAA-21 VIIRS L2 OC, GOM box, cut files on pgs (user 2026-12-24)
+        (f"l2_{prod}{'_nrt' if nrt else ''}",
+         [PY, f"{M}/fetch_l2_subset.py", "--product", prod, "--region", "gom",
+          "--start", start if not nrt else d(C.NIGHTLY_PACE_NRT_DAYS),
+          "--end", end, "--workers", "4"] + (["--nrt"] if nrt else []))
+        for prod, start in (("noaa20_oc", "2017-11-29"), ("noaa21_oc", "2022-11-10"))
+        for nrt in (False, True)
     ]
 
 

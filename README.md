@@ -548,7 +548,17 @@ file of a dataset has them, together with the updated dataset XML.
    24..31N), `moda/fetch_l2_subset.py` (CMR + `l2extract` cut, stored on
    pgs), in the nightly run. PACE V3.2 AOP/BGC/IOP in
    `florida/L2_pace_v2/`; OLCI S3A/S3B EFR L2 OC filled into the existing
-   `florida/L2_OLCIS3{A,B}_R2022_0/OC`. Next: PACE/OLCI L3 dailies.
+   `florida/L2_OLCIS3{A,B}_R2022_0/OC`.
+   DONE 2026-12-27: PACE daily L3 (`moda/make_daily_pace.py`), florida,
+   2024-03-05 on: same 1/96 grid as MODIS (florida box = MODIS rows 0-671,
+   cols 864-1775) and same masking scheme (user 2026-12-25). AOP: Rrs, all
+   172 bands, (wavelength, lat, lon); avw; nflh; ABI. BGC: chlor_a,
+   carbon_phyto, poc, pic. IOP: aph_442, adg_442, bbp_442, bbp_s. One l2bin
+   pass per product. 966 days (AOP 49 GB, BGC 1.9 GB, IOP 1.4 GB) on bay4
+   (`/mnt/bay4/florida/L3_1D_pace_v2`), copy on pgs (replaced the earlier
+   Python files). In the nightly run, with NOAA-20/21 VIIRS L2 OC
+   (`gom/L2_VJ1_r2022`, `gom/L2_VJ2_r2025`, GoM-box cuts on pgs).
+   Next: OLCI daily L3 (south_fl, 300 m).
 8. Grids (user 2026-12-22), after the current sensors are done:
    - VIIRS at its native 750 m: rebuild VIIRS-SNPP OC/SST on a 750 m grid,
      and build NOAA-20 and NOAA-21 (L2 fetch after PACE/OLCI) on 750 m.
