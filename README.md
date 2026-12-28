@@ -558,6 +558,15 @@ file of a dataset has them, together with the updated dataset XML.
    (`/mnt/bay4/florida/L3_1D_pace_v2`), copy on pgs (replaced the earlier
    Python files). In the nightly run, with NOAA-20/21 VIIRS L2 OC
    (`gom/L2_VJ1_r2022`, `gom/L2_VJ2_r2025`, GoM-box cuts on pgs).
+   NASA spot-check 2026-12-28 (`pilot/compare_pace_nasa.py`, 8 days
+   2024-06..2026-09, ours averaged to NASA's 4 km L3m DAY, aligned 4x4):
+   every band (chlor_a, carbon_phyto, poc, pic, aph/adg/bbp_442, bbp_s,
+   avw, nflh, Rrs 413-678) median ratio 0.999-1.002; on clean cells
+   (STRAYLIGHT_MASK 0) r 0.96-1.00. Coverage ours/NASA ~1.6x (NASA's L3
+   uses 16 flags; ours the MODIS scheme); nflh ~0.9x (same FLH mask).
+   One outlier: nflh 2025-04-20 ours +24% (r 0.995): NASA's L3m (made
+   2026-05-16) predates the current L2 granules (re-made 2026-05-29, still
+   V3.2), so NASA's file is the stale one.
    Next: OLCI daily L3 (south_fl, 300 m).
 8. Grids (user 2026-12-22), after the current sensors are done:
    - VIIRS at its native 750 m: rebuild VIIRS-SNPP OC/SST on a 750 m grid,
