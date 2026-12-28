@@ -50,4 +50,8 @@ push_new /mnt/bay4/gom/L3_8D_snpp_v2/OC   /mnt/sdd/vsnpp_oc_8d_gom    || rc_all=
 push_new /mnt/bay4/gom/L3_MO_snpp_v2/OC   /mnt/sdd/vsnpp_oc_mon_gom   || rc_all=$?
 push_new /mnt/bay4/gom/L3_8D_snpp_v2/SSTN /mnt/sdd/vsnpp_sstn_8d_gom  || rc_all=$?
 push_new /mnt/bay4/gom/L3_MO_snpp_v2/SSTN /mnt/sdd/vsnpp_sstn_mon_gom || rc_all=$?
+# PACE OCI dailies, florida (user 2026-12-28; alongside the legacy PACE datasets)
+push_new /mnt/bay4/florida/L3_1D_pace_v2/OC_AOP /mnt/sdd/pace_aop_1d_fl || rc_all=$?
+push_new /mnt/bay4/florida/L3_1D_pace_v2/OC_BGC /mnt/sdd/pace_bgc_1d_fl || rc_all=$?
+push_new /mnt/bay4/florida/L3_1D_pace_v2/OC_IOP /mnt/sdd/pace_iop_1d_fl || rc_all=$?
 exit $rc_all
