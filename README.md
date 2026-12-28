@@ -776,5 +776,20 @@ mount with `nofail`: if it fails, the server boots anyway and `/srv/pgs` is
 an empty directory on the root disk, and cron jobs would fill root. Have the
 admin remount it before the 08:00 MATLAB cron jobs.
 
+Also check the local disks the pipeline needs (`moda/config.py`
+REQUIRED_MOUNTS; the stage scripts refuse to run without them):
+```bash
+df -h /mnt/bay2 /mnt/bay3 /mnt/bay4
+```
+Nothing else to do for the new pipeline: locks are flock (released when a
+process dies), partial outputs are `.part` files that are rewritten, and the
+nightly run's windows (finals over months, NRT 60 days) fill any missed
+nights on its next run. Optionally run it by hand once mounts are OK:
+`/usr/bin/python3 moda/nightly.py` (takes ~1 h after a gap).
+
+Planned: power shutdown Wednesday 2027-01-06, ~24 h (user 2026-12-28).
+Don't start long runs after 2027-01-04; check that no backfill is running
+the day before.
+
 Known nuisance: `~/.bashrc` line 15 points at `/opt/ocssw/--git-base`
 (does not exist); should be `export OCSSWROOT=/opt/ocssw`.
