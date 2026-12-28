@@ -25,3 +25,10 @@ Other projects to start:
  - Not a lot of data to validate with, but can use AOML, SERC FKNMS, and data from MiR stations
  - Need to ask MiR folks for chl or other data of interest near the reefs
  - Use C2RCC to process S2 files
+ - Or, simply use POLYMER to correct Rrs and use that. Kd seems like a good product in terms of matches to is situ data
+ - Can we tell sedimentation from algal effects on water clarity in shallow areas?
+
+#### REACH Satellite and eddy analysis
+ - Report on plume, tongue, eddies, trends was developed
+ - We may want to separate out the eddy analysis.
+ - What other questions should we explore?
