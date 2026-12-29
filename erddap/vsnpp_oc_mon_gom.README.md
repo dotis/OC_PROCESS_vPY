@@ -4,7 +4,9 @@ pipeline (OC_PROCESS_vPY, branch moda-v2: `moda/make_composite.py --sensor vsnpp
 --period MO`), built from the daily dataset vsnpp_oc_1d_gom.
 
 - Windows: calendar months. ERDDAP time = composite start date (the calendar month).
-- Exact start and end dates: in each file name, listed at
+- Exact start and end dates: variables `composite_start` / `composite_end`
+  (one value per composite; request them with the data) and each file name,
+  listed at
   https://erddap.marine.usf.edu/erddap/files/vsnpp_oc_mon_gom/
 - Per pixel: mean of the window's daily values, each day counted once;
   geometric mean for chlor_a and Kd_490, arithmetic otherwise.

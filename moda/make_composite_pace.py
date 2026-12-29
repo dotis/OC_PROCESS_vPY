@@ -46,7 +46,7 @@ from netCDF4 import Dataset
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import config as C  # noqa: E402
-from make_composite import windows, is_current  # noqa: E402
+from make_composite import windows, is_current, add_period_vars  # noqa: E402
 from make_daily_l3 import copy_atomic  # noqa: E402
 
 log = logging.getLogger("composite_pace")
@@ -153,6 +153,7 @@ def build(suite, bands, w0, w1, period, daily_dir, outdir, force):
             if len(e["dims"]) == 3:
                 v.comment = "Same for every wavelength (all bands valid in the same cells)."
             v[:] = n[b].astype("i1")
+        add_period_vars(ds, w0, w1)
         now = dt.datetime.now(dt.timezone.utc)
         ds.setncatts(dict(
             title=f"PACE OCI florida OC_{suite}, "

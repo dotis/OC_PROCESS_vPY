@@ -25,7 +25,7 @@
         <att name="cdm_data_type">Grid</att>
         <att name="Conventions">CF-1.10, COARDS, ACDD-1.3</att>
         <att name="title">MODIS-Aqua 8-Day Night SST (4 um) with Anomalies, Gulf of Mexico, 1 km</att>
-        <att name="summary">8-Day composites of MODIS-Aqua Night SST (4 um) for the Gulf of Mexico (18-31N, 98-78.5W), 1/96 degree (~1 km) plate carree grid, built from the daily dataset moda_sst4_1d_gom. Windows: fixed day-of-year periods 1-8, 9-16, ..., 361-366 (the NASA 8-day periods; the last one has 5-6 days). Each time step is one composite and time is its start date: an 8-day composite covers time to time + 7 days (the last period of each year ends on 31 December); the exact start and end dates are in each file name (A&lt;start&gt;_&lt;end&gt;_GOM_SST4_8D.nc, listed at /erddap/files/moda_sst4_8d_gom/). Per pixel: the mean of the window's daily values, each day counted once. &lt;band&gt;_ndays = number of daily values used. Each composite carries the matching 8-day climatological mean (base 2003-2022, per-year means first) as &lt;band&gt;_clim and the anomaly &lt;band&gt;_anom = band - clim.</att>
+        <att name="summary">8-Day composites of MODIS-Aqua Night SST (4 um) for the Gulf of Mexico (18-31N, 98-78.5W), 1/96 degree (~1 km) plate carree grid, built from the daily dataset moda_sst4_1d_gom. Windows: fixed day-of-year periods 1-8, 9-16, ..., 361-366 (the NASA 8-day periods; the last one has 5-6 days). Each time step is one composite and time is its start date: an 8-day composite covers time to time + 7 days (the last period of each year ends on 31 December); the exact start and end dates are the variables composite_start and composite_end (request them with the data) and are in each file name (A&lt;start&gt;_&lt;end&gt;_GOM_SST4_8D.nc, listed at /erddap/files/moda_sst4_8d_gom/). Per pixel: the mean of the window's daily values, each day counted once. &lt;band&gt;_ndays = number of daily values used. Each composite carries the matching 8-day climatological mean (base 2003-2022, per-year means first) as &lt;band&gt;_clim and the anomaly &lt;band&gt;_anom = band - clim.</att>
         <att name="keywords">Earth Science &gt; Oceans &gt; Ocean Temperature &gt; Sea Surface Temperature, MODIS, Aqua, SST4, night, Gulf of Mexico, IMaRS, USF, 8-day composite</att>
         <att name="keywords_vocabulary">GCMD Science Keywords</att>
         <att name="institution">USF IMaRS</att>
@@ -63,7 +63,7 @@
         <destinationName>time</destinationName>
         <addAttributes>
             <att name="long_name">Time (composite start date, UTC)</att>
-            <att name="comment">Start date of the composite period. 8-day periods are the fixed NASA periods starting on day of year 1, 9, 17, ..., 361; each covers time to time + 7 days, except the last period of each year, which runs from day of year 361 to 31 December (5 days; 6 in leap years). Example: 2026-12-19 = 2026-12-19 to 2026-12-26; 2026-12-27 = 2026-12-27 to 2026-12-31. The exact start and end dates of every composite are in its file name, A&lt;start&gt;_&lt;end&gt;_GOM_SST4_8D.nc, listed at /erddap/files/moda_sst4_8d_gom/.</att>
+            <att name="comment">Start date of the composite period. 8-day periods are the fixed NASA periods starting on day of year 1, 9, 17, ..., 361; each covers time to time + 7 days, except the last period of each year, which runs from day of year 361 to 31 December (5 days; 6 in leap years). Example: 2026-12-19 = 2026-12-19 to 2026-12-26; 2026-12-27 = 2026-12-27 to 2026-12-31. The exact start and end dates of every composite are in the variables composite_start and composite_end, and in its file name, A&lt;start&gt;_&lt;end&gt;_GOM_SST4_8D.nc, listed at /erddap/files/moda_sst4_8d_gom/.</att>
             <att name="standard_name">time</att>
             <att name="ioos_category">Time</att>
             <att name="units">seconds since 1970-01-01T00:00:00Z</att>
@@ -148,6 +148,28 @@
             <att name="display_max">null</att>
             <att name="source">null</att>
             <att name="_QuantizeBitGroomNumberOfSignificantDigits">null</att>
+        </addAttributes>
+    </dataVariable>
+    <dataVariable>
+        <sourceName>composite_start</sourceName>
+        <destinationName>composite_start</destinationName>
+        <dataType>double</dataType>
+        <addAttributes>
+            <att name="ioos_category">Time</att>
+            <att name="long_name">Composite period start (UTC)</att>
+            <att name="units">seconds since 1970-01-01T00:00:00Z</att>
+            <att name="comment">First moment covered by the composite (same value in every cell). Request it with the data to get each composite's exact dates.</att>
+        </addAttributes>
+    </dataVariable>
+    <dataVariable>
+        <sourceName>composite_end</sourceName>
+        <destinationName>composite_end</destinationName>
+        <dataType>double</dataType>
+        <addAttributes>
+            <att name="ioos_category">Time</att>
+            <att name="long_name">Composite period end (UTC)</att>
+            <att name="units">seconds since 1970-01-01T00:00:00Z</att>
+            <att name="comment">Last moment covered by the composite (same value in every cell). ERDDAP's time and time_coverage_* give only the start date.</att>
         </addAttributes>
     </dataVariable>
 </dataset>

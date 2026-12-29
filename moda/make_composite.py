@@ -114,6 +114,28 @@ def anom_comment_comp(b):
             "excluded from the composite).")
 
 
+def add_period_vars(ds, w0, w1):
+    """composite_start / composite_end: the composite's first and last moment
+    as (lat, lon) fields of one value (user 2026-12-29). ERDDAP derives
+    time_coverage_* from the time axis (= start date only), so these carry
+    each composite's exact dates into every ERDDAP download. Constant fields
+    compress to a few kB."""
+    epoch = dt.datetime(1970, 1, 1)
+    for name, t, txt in (
+            ("composite_start", dt.datetime(w0.year, w0.month, w0.day), "first"),
+            ("composite_end", dt.datetime(w1.year, w1.month, w1.day, 23, 59, 59), "last")):
+        v = ds.createVariable(name, "f8", ("lat", "lon"), zlib=True, complevel=4,
+                              shuffle=True)
+        v.long_name = f"Composite period {'start' if txt == 'first' else 'end'} (UTC)"
+        v.units = "seconds since 1970-01-01T00:00:00Z"
+        v.standard_name = "time"
+        v.comment = (f"The {txt} moment covered by this composite; the same value in "
+                     "every cell. Same as the file's time_coverage_"
+                     f"{'start' if txt == 'first' else 'end'}.")
+        v[:] = np.full((len(ds.dimensions["lat"]), len(ds.dimensions["lon"])),
+                       (t - epoch).total_seconds())
+
+
 # ---------------------------------------------------------------- build
 def build(w0, w1, kind, idx, period, outdir, force, clim_dir=None):
     t0 = time.time()
@@ -192,6 +214,7 @@ def build(w0, w1, kind, idx, period, outdir, force, clim_dir=None):
             v.long_name = f"{b}: number of daily values used"
             v[:] = n[b].astype("i1")
         add_clim_anom_vars(ds, vals, clim, meta, anom_comment=anom_comment_comp)
+        add_period_vars(ds, w0, w1)
         now = dt.datetime.now(dt.timezone.utc)
         ds.setncatts(dict(
             title=f"{C.SENSOR_NAME} {C.REGION} {C.PRODUCT_DESC}, "

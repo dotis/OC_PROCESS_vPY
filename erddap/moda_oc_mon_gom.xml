@@ -25,7 +25,7 @@
         <att name="cdm_data_type">Grid</att>
         <att name="Conventions">CF-1.10, COARDS, ACDD-1.3</att>
         <att name="title">MODIS-Aqua Monthly Ocean Color with Anomalies, Gulf of Mexico, 1 km</att>
-        <att name="summary">Monthly composites of MODIS-Aqua ocean color for the Gulf of Mexico (18-31N, 98-78.5W), 1/96 degree (~1 km) plate carree grid, built from the daily dataset moda_oc_1d_gom. Windows: calendar months. Each time step is one composite and time is its start date: a monthly composite covers the calendar month; the exact start and end dates are in each file name (A&lt;start&gt;_&lt;end&gt;_GOM_OC_MO.nc, listed at /erddap/files/moda_oc_mon_gom/). Per pixel: the mean of the window's daily values, each day counted once (geometric mean for chlor_a and Kd_490, arithmetic for the others). &lt;band&gt;_ndays = number of daily values used. Daily values in STRAYLIGHT_MASK level 2 (straylight only) cells are excluded, except for par (not affected by straylight). par is all-sky daily PAR (binned without the cloud mask, as NASA's L3 PAR). nflh and ABI come from a daily pass with NASA's L3 FLH mask (see the daily dataset); negative nflh values are valid data. Each composite carries the matching monthly climatological mean (base 2003-2022, per-year means first) as &lt;band&gt;_clim and the anomaly &lt;band&gt;_anom = band - clim; chlor_a_anom_log = log10(chlor_a/chlor_a_clim).</att>
+        <att name="summary">Monthly composites of MODIS-Aqua ocean color for the Gulf of Mexico (18-31N, 98-78.5W), 1/96 degree (~1 km) plate carree grid, built from the daily dataset moda_oc_1d_gom. Windows: calendar months. Each time step is one composite and time is its start date: a monthly composite covers the calendar month; the exact start and end dates are the variables composite_start and composite_end (request them with the data) and are in each file name (A&lt;start&gt;_&lt;end&gt;_GOM_OC_MO.nc, listed at /erddap/files/moda_oc_mon_gom/). Per pixel: the mean of the window's daily values, each day counted once (geometric mean for chlor_a and Kd_490, arithmetic for the others). &lt;band&gt;_ndays = number of daily values used. Daily values in STRAYLIGHT_MASK level 2 (straylight only) cells are excluded, except for par (not affected by straylight). par is all-sky daily PAR (binned without the cloud mask, as NASA's L3 PAR). nflh and ABI come from a daily pass with NASA's L3 FLH mask (see the daily dataset); negative nflh values are valid data. Each composite carries the matching monthly climatological mean (base 2003-2022, per-year means first) as &lt;band&gt;_clim and the anomaly &lt;band&gt;_anom = band - clim; chlor_a_anom_log = log10(chlor_a/chlor_a_clim).</att>
         <att name="keywords">Earth Science &gt; Oceans &gt; Ocean Optics &gt; Ocean Color, Earth Science &gt; Oceans &gt; Ocean Chemistry &gt; Chlorophyll, MODIS, Aqua, chlorophyll, Kd_490, fluorescence, nflh, PAR, ABI, anomaly, climatology, Gulf of Mexico, IMaRS, USF, monthly composite</att>
         <att name="keywords_vocabulary">GCMD Science Keywords</att>
         <att name="institution">USF IMaRS</att>
@@ -63,7 +63,7 @@
         <destinationName>time</destinationName>
         <addAttributes>
             <att name="long_name">Time (composite start date, UTC)</att>
-            <att name="comment">Start date of the composite period: the first day of the calendar month; the composite covers the whole month (e.g. 2026-11-01 = 2026-11-01 to 2026-11-30). The exact start and end dates of every composite are in its file name, A&lt;start&gt;_&lt;end&gt;_GOM_OC_MO.nc, listed at /erddap/files/moda_oc_mon_gom/.</att>
+            <att name="comment">Start date of the composite period: the first day of the calendar month; the composite covers the whole month (e.g. 2026-11-01 = 2026-11-01 to 2026-11-30). The exact start and end dates of every composite are in the variables composite_start and composite_end, and in its file name, A&lt;start&gt;_&lt;end&gt;_GOM_OC_MO.nc, listed at /erddap/files/moda_oc_mon_gom/.</att>
             <att name="standard_name">time</att>
             <att name="ioos_category">Time</att>
             <att name="units">seconds since 1970-01-01T00:00:00Z</att>
@@ -468,6 +468,28 @@
             <att name="display_max">null</att>
             <att name="source">null</att>
             <att name="_QuantizeBitGroomNumberOfSignificantDigits">null</att>
+        </addAttributes>
+    </dataVariable>
+    <dataVariable>
+        <sourceName>composite_start</sourceName>
+        <destinationName>composite_start</destinationName>
+        <dataType>double</dataType>
+        <addAttributes>
+            <att name="ioos_category">Time</att>
+            <att name="long_name">Composite period start (UTC)</att>
+            <att name="units">seconds since 1970-01-01T00:00:00Z</att>
+            <att name="comment">First moment covered by the composite (same value in every cell). Request it with the data to get each composite's exact dates.</att>
+        </addAttributes>
+    </dataVariable>
+    <dataVariable>
+        <sourceName>composite_end</sourceName>
+        <destinationName>composite_end</destinationName>
+        <dataType>double</dataType>
+        <addAttributes>
+            <att name="ioos_category">Time</att>
+            <att name="long_name">Composite period end (UTC)</att>
+            <att name="units">seconds since 1970-01-01T00:00:00Z</att>
+            <att name="comment">Last moment covered by the composite (same value in every cell). ERDDAP's time and time_coverage_* give only the start date.</att>
         </addAttributes>
     </dataVariable>
 </dataset>

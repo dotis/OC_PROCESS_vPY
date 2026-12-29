@@ -714,6 +714,14 @@ the summary (8-day: time to time + 7 days, the last period of a year ends
 and end dates (`A20261227_20261231_GOM_OC_8D.nc`). (ERDDAP griddap cannot
 hold a per-time-step start/end variable: every variable must use all
 axes.) Do the same for the PACE composites.
+Update 2026-12-29 (user): ERDDAP sets time_coverage_start/end itself from the
+time axis (whole record on the dataset page; start = end = start date in a
+one-composite download), so every composite now also has `composite_start`
+and `composite_end` (lat, lon fields of one value, seconds since 1970; e.g.
+2026-12-19T00:00:00Z and 2026-12-26T23:59:59Z): requested with the data
+they give each composite's exact dates. Added by `make_composite.py`
+(`add_period_vars`, also used by `make_composite_pace.py`); existing files
+backfilled by `work/add_period_vars_20261229.py` (+43 kB per file).
 
 Composite IDs use `_8d_` / `_mon_` (the legacy sets are `_7d_` / `_mo_`;
 `vsnpp_oc_mo_gom` is still a live legacy set). Composite XMLs and READMEs
