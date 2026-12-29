@@ -39,6 +39,8 @@
         <att name="standard_name_vocabulary">CF Standard Name Table v70</att>
         <att name="geospatial_lat_resolution" type="double">0.010416667</att>
         <att name="geospatial_lon_resolution" type="double">0.010416667</att>
+        <att name="defaultDataQuery">Rrs[(2026-12-10T00:00:00Z)][][(26.0)][(-83.0)]</att>
+        <att name="defaultGraphQuery">Rrs[(2026-12-10T00:00:00Z)][][(26.0)][(-83.0)]&amp;.draw=linesAndMarkers&amp;.vars=wavelength|Rrs|&amp;.marker=5|3</att>
         <att name="date">null</att>
         <att name="date_created">null</att>
         <att name="time_coverage_start">null</att>

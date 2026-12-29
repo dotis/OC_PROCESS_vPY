@@ -46,7 +46,13 @@ DS = {
         summary=COMMON + " Rrs: all 172 OCI hyperspectral bands, 346-719 nm (wavelength axis).",
         keywords="Rrs, remote sensing reflectance, hyperspectral",
         vars=[("Rrs", "short", "Optical Properties", 0, 0.02, "Rainbow", "Linear")],
-        wavelength=True),
+        wavelength=True,
+        # Open Make A Graph / Data Access on a full spectrum at one pixel (user 2026-12-29).
+        # Fixed clear-sky day and point: at any single pixel the latest day is often cloudy.
+        defaults=dict(
+            defaultDataQuery="Rrs[(2026-12-10T00:00:00Z)][][(26.0)][(-83.0)]",
+            defaultGraphQuery="Rrs[(2026-12-10T00:00:00Z)][][(26.0)][(-83.0)]"
+                              "&.draw=linesAndMarkers&.vars=wavelength|Rrs|&.marker=5|3")),
     "pace_aop_1d_fl": dict(
         dir="AOP", suite="AOP",
         title="PACE OCI Daily AVW, nFLH and ABI, West Florida, 1 km",
@@ -160,6 +166,8 @@ def build(did, d):
         out += att(k, v)
     out += att("geospatial_lat_resolution", "0.010416667", "double")
     out += att("geospatial_lon_resolution", "0.010416667", "double")
+    for k, v in d.get("defaults", {}).items():
+        out += att(k, v)
     for k in NULL_ATTS:
         out += att(k, "null")
     out += "    </addAttributes>\n"
