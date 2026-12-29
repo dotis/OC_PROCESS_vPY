@@ -2,7 +2,7 @@
 
 Python + OCSSW replacement for the IMaRS dashboard ocean color and SST processing.
 Scope: MODIS-Aqua ocean color (the reference design), MODIS-Aqua night SST4
-and VIIRS-SNPP ocean color dailies; other sensors (PACE, OLCI) come later.
+and VIIRS-SNPP ocean color dailies; PACE OCI dailies (florida); OLCI next.
 Region: Gulf of Mexico (GOM) first; further regions are added once the GOM
 products are done.
 
@@ -567,7 +567,38 @@ file of a dataset has them, together with the updated dataset XML.
    One outlier: nflh 2025-04-20 ours +24% (r 0.995): NASA's L3m (made
    2026-05-16) predates the current L2 granules (re-made 2026-05-29, still
    V3.2), so NASA's file is the stale one.
-   Next: OLCI daily L3 (south_fl, 300 m).
+   DONE 2026-12-28/29: PACE dailies on ERDDAP (section 6e), next to the
+   legacy PACE datasets (kept for now, user). Four datasets, because ERDDAP
+   needs every variable of a dataset on the same axes: `pace_rrs_1d_fl`
+   (Rrs with a wavelength axis, 346-719 nm, 172 values; one variable, the
+   user chose this over legacy-style Rrs_<nm> variables 2026-12-28),
+   `pace_aop_1d_fl` (avw, nflh, ABI), `pace_bgc_1d_fl`, `pace_iop_1d_fl`.
+   `pace_rrs_1d_fl` opens Make A Graph / Data Access on a full spectrum at
+   one pixel (defaultGraphQuery/defaultDataQuery: 2026-12-10, 26.0N 83.0W,
+   a clear day; the latest day is often cloudy at any one pixel). Users
+   pick a pixel by typing lat/lon (single value, or Start = Stop in the
+   Data Access form); ERDDAP snaps to the nearest cell. Example:
+   `.../griddap/pace_rrs_1d_fl.csv?Rrs[(2026-12-10)][][(26.0)][(-83.0)]`.
+   PACE climatology (user 2026-12-29), needed BEFORE the 8-day/monthly
+   composites: base 2024-2026, built in January 2027 once 2026 is final;
+   a bin needs >= 2 years (Jan-Feb have only 2025-2026); rebuilt each
+   January as years are added (base years in the file names). Rrs (all
+   172 bands) is in the climatology, and the dailies get clim/anom layers
+   too (as MODIS). Code to write then: `make_climatology_pace.py`,
+   `add_anomalies_pace.py` (3-D Rrs layers; the MODIS code is 2-D only).
+   `moda/make_composite_pace.py` (committed DRAFT, not in nightly): 8-day
+   and monthly composites, MODIS method (NASA 8-day periods, geometric
+   mean for chlor_a, straylight level 2 dropped, mean of daily ABI),
+   packed like the dailies, `<b>_ndays` (Rrs_ndays 2-D: all bands valid
+   in the same cells). Tested on October 2025: AOP 8-day 48 s and month
+   140 s, 4.7 GB RAM per worker, ~92 MB per file; BGC/IOP seconds, 3-4 MB.
+   Anomaly layers to be added once the climatology exists.
+   Next: OLCI daily L3 (south_fl, 300 m; user 2026-12-29).
+   Legacy leftovers in the OLCI L2 folders (Mar-May 2026, legacy fetch;
+   not used, final files exist): `L2_OLCIS3A_R2022_0/OC` has 7
+   `S3A_OLCI_OLCIS3[AB]_L1_EFR.*.NRT.nc` (6 are Sentinel-3B data);
+   `L2_OLCIS3B_R2022_0/OC` has 4 `PACE_OCI.*.OC_AOP.V3_2.NRT.nc`. Ask the
+   user before removing.
 8. Grids (user 2026-12-22), after the current sensors are done:
    - VIIRS at its native 750 m: rebuild VIIRS-SNPP OC/SST on a 750 m grid,
      and build NOAA-20 and NOAA-21 (L2 fetch after PACE/OLCI) on 750 m.
@@ -668,6 +699,10 @@ the user removes them.
 | `vsnpp_oc_mon_gom` | `/mnt/bay4/gom/L3_MO_snpp_v2/OC/` | `/mnt/sdd/vsnpp_oc_mon_gom/` | live 2026-12-18 (values verified); 179 files, 7 GB |
 | `vsnpp_sstn_8d_gom` | `/mnt/bay4/gom/L3_8D_snpp_v2/SSTN/` | `/mnt/sdd/vsnpp_sstn_8d_gom/` | live 2026-12-18 (values verified); 680 files, 6 GB |
 | `vsnpp_sstn_mon_gom` | `/mnt/bay4/gom/L3_MO_snpp_v2/SSTN/` | `/mnt/sdd/vsnpp_sstn_mon_gom/` | live 2026-12-18 (values verified); 179 files, 2 GB |
+| `pace_rrs_1d_fl` | `/mnt/bay4/florida/L3_1D_pace_v2/OC_AOP/` | `/mnt/sdd/pace_aop_1d_fl/` (shared with aop) | live 2026-12-28 (values verified 3 dates); Rrs (wavelength, lat, lon); default view = full spectrum at one pixel |
+| `pace_aop_1d_fl` | `/mnt/bay4/florida/L3_1D_pace_v2/OC_AOP/` | `/mnt/sdd/pace_aop_1d_fl/` | live 2026-12-28 (values verified); avw, nflh, ABI; 969 files, 49 GB |
+| `pace_bgc_1d_fl` | `/mnt/bay4/florida/L3_1D_pace_v2/OC_BGC/` | `/mnt/sdd/pace_bgc_1d_fl/` | live 2026-12-28 (values verified); 968 files, 1.9 GB |
+| `pace_iop_1d_fl` | `/mnt/bay4/florida/L3_1D_pace_v2/OC_IOP/` | `/mnt/sdd/pace_iop_1d_fl/` | live 2026-12-28 (values verified); 969 files, 1.4 GB |
 
 Composite IDs use `_8d_` / `_mon_` (the legacy sets are `_7d_` / `_mo_`;
 `vsnpp_oc_mo_gom` is still a live legacy set). Composite XMLs and READMEs
