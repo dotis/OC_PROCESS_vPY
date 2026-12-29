@@ -705,6 +705,16 @@ the user removes them.
 | `pace_bgc_1d_fl` | `/mnt/bay4/florida/L3_1D_pace_v2/OC_BGC/` | `/mnt/sdd/pace_bgc_1d_fl/` | live 2026-12-28 (values verified); 968 files, 1.9 GB |
 | `pace_iop_1d_fl` | `/mnt/bay4/florida/L3_1D_pace_v2/OC_IOP/` | `/mnt/sdd/pace_iop_1d_fl/` | live 2026-12-28 (values verified); 969 files, 1.4 GB |
 
+Composite dates (user 2026-12-29): ERDDAP time = the composite's start
+date. The composite XMLs state the rule on the time axis (`comment`) and in
+the summary (8-day: time to time + 7 days, the last period of a year ends
+31 December; monthly: the calendar month), set `time_coverage_resolution`
+(P8D / P1M), and have `accessibleViaFiles` on, so
+`/erddap/files/<id>/` lists every file, whose name carries the exact start
+and end dates (`A20261227_20261231_GOM_OC_8D.nc`). (ERDDAP griddap cannot
+hold a per-time-step start/end variable: every variable must use all
+axes.) Do the same for the PACE composites.
+
 Composite IDs use `_8d_` / `_mon_` (the legacy sets are `_7d_` / `_mo_`;
 `vsnpp_oc_mo_gom` is still a live legacy set). Composite XMLs and READMEs
 are generated: `python3 erddap/make_composite_xml.py` (from the daily XMLs;

@@ -3,7 +3,10 @@ VIIRS-SNPP 8-day composites of Night SST (11 um), Gulf of Mexico,
 pipeline (OC_PROCESS_vPY, branch moda-v2: `moda/make_composite.py --sensor vsnpp_sstn
 --period 8D`), built from the daily dataset vsnpp_sstn_1d_gom.
 
-- Windows: fixed day-of-year periods 1-8, 9-16, ..., 361-366 (the NASA 8-day periods; the last one has 5-6 days). ERDDAP time = window start date.
+- Windows: fixed day-of-year periods 1-8, 9-16, ..., 361-366 (the NASA 8-day periods; the last one has 5-6 days). ERDDAP time = composite start date (an 8-day composite covers time to time + 7 days; the last period of each
+  year ends on 31 December).
+- Exact start and end dates: in each file name, listed at
+  https://erddap.marine.usf.edu/erddap/files/vsnpp_sstn_8d_gom/
 - Per pixel: mean of the window's daily values, each day counted once.
 - Bands: sst (float), each with `<band>_ndays` (days used).
 - `<band>_clim`: 8-day climatological mean (base 2013-2025, per-year means

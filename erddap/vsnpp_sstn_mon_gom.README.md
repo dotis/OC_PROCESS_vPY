@@ -3,7 +3,9 @@ VIIRS-SNPP monthly composites of Night SST (11 um), Gulf of Mexico,
 pipeline (OC_PROCESS_vPY, branch moda-v2: `moda/make_composite.py --sensor vsnpp_sstn
 --period MO`), built from the daily dataset vsnpp_sstn_1d_gom.
 
-- Windows: calendar months. ERDDAP time = window start date.
+- Windows: calendar months. ERDDAP time = composite start date (the calendar month).
+- Exact start and end dates: in each file name, listed at
+  https://erddap.marine.usf.edu/erddap/files/vsnpp_sstn_mon_gom/
 - Per pixel: mean of the window's daily values, each day counted once.
 - Bands: sst (float), each with `<band>_ndays` (days used).
 - `<band>_clim`: monthly climatological mean (base 2013-2025, per-year means

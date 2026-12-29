@@ -20,11 +20,12 @@
     <metadataFrom>last</metadataFrom>
     <matchAxisNDigits>20</matchAxisNDigits>
     <fileTableInMemory>false</fileTableInMemory>
+    <accessibleViaFiles>true</accessibleViaFiles>
     <addAttributes>
         <att name="cdm_data_type">Grid</att>
         <att name="Conventions">CF-1.10, COARDS, ACDD-1.3</att>
         <att name="title">MODIS-Aqua Monthly Night SST (4 um) with Anomalies, Gulf of Mexico, 1 km</att>
-        <att name="summary">Monthly composites of MODIS-Aqua Night SST (4 um) for the Gulf of Mexico (18-31N, 98-78.5W), 1/96 degree (~1 km) plate carree grid, built from the daily dataset moda_sst4_1d_gom. Windows: calendar months; time is the window start date (time_coverage in each file gives start and end). Per pixel: the mean of the window's daily values, each day counted once. &lt;band&gt;_ndays = number of daily values used. Each composite carries the matching monthly climatological mean (base 2003-2022, per-year means first) as &lt;band&gt;_clim and the anomaly &lt;band&gt;_anom = band - clim.</att>
+        <att name="summary">Monthly composites of MODIS-Aqua Night SST (4 um) for the Gulf of Mexico (18-31N, 98-78.5W), 1/96 degree (~1 km) plate carree grid, built from the daily dataset moda_sst4_1d_gom. Windows: calendar months. Each time step is one composite and time is its start date: a monthly composite covers the calendar month; the exact start and end dates are in each file name (A&lt;start&gt;_&lt;end&gt;_GOM_SST4_MO.nc, listed at /erddap/files/moda_sst4_mon_gom/). Per pixel: the mean of the window's daily values, each day counted once. &lt;band&gt;_ndays = number of daily values used. Each composite carries the matching monthly climatological mean (base 2003-2022, per-year means first) as &lt;band&gt;_clim and the anomaly &lt;band&gt;_anom = band - clim.</att>
         <att name="keywords">Earth Science &gt; Oceans &gt; Ocean Temperature &gt; Sea Surface Temperature, MODIS, Aqua, SST4, night, Gulf of Mexico, IMaRS, USF, monthly composite</att>
         <att name="keywords_vocabulary">GCMD Science Keywords</att>
         <att name="institution">USF IMaRS</att>
@@ -55,12 +56,14 @@
         <att name="anomaly_climatology_bin">null</att>
         <att name="anomaly_date_added">null</att>
         <att name="composite_period">null</att>
+        <att name="time_coverage_resolution">P1M</att>
     </addAttributes>
     <axisVariable>
         <sourceName>***fileName,timeFormat=yyyyMMdd,A(\d{8})_\d{8}_GOM_SST4_MO\.nc,1</sourceName>
         <destinationName>time</destinationName>
         <addAttributes>
-            <att name="long_name">Time (UTC date of the night granules)</att>
+            <att name="long_name">Time (composite start date, UTC)</att>
+            <att name="comment">Start date of the composite period: the first day of the calendar month; the composite covers the whole month (e.g. 2026-11-01 = 2026-11-01 to 2026-11-30). The exact start and end dates of every composite are in its file name, A&lt;start&gt;_&lt;end&gt;_GOM_SST4_MO.nc, listed at /erddap/files/moda_sst4_mon_gom/.</att>
             <att name="standard_name">time</att>
             <att name="ioos_category">Time</att>
             <att name="units">seconds since 1970-01-01T00:00:00Z</att>

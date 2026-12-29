@@ -35,6 +35,21 @@ SETS = {
 # seashell disk per dataset (user 2026-12-16: MODIS 8-day sets on sdb, where
 # they replace the legacy *_7d_* sets; other composites on sdd)
 DISK = {"moda_oc_8d_gom": "sdb", "moda_sst4_8d_gom": "sdb"}
+# what each time step covers (user 2026-12-29: state the composite dates)
+TIME_COMMENT = {
+    "8d": ("Start date of the composite period. 8-day periods are the fixed NASA "
+           "periods starting on day of year 1, 9, 17, ..., 361; each covers time to "
+           "time + 7 days, except the last period of each year, which runs from day "
+           "of year 361 to 31 December (5 days; 6 in leap years). Example: 2026-12-19 = "
+           "2026-12-19 to 2026-12-26; 2026-12-27 = 2026-12-27 to 2026-12-31. The exact "
+           "start and end dates of every composite are in its file name, "
+           "{L}<start>_<end>_GOM_{tag}_8D.nc, listed at /erddap/files/{did}/."),
+    "mon": ("Start date of the composite period: the first day of the calendar month; "
+            "the composite covers the whole month (e.g. 2026-11-01 = 2026-11-01 to "
+            "2026-11-30). The exact start and end dates of every composite are in its "
+            "file name, {L}<start>_<end>_GOM_{tag}_MO.nc, listed at /erddap/files/{did}/."),
+}
+RESOLUTION = {"8d": "P8D", "mon": "P1M"}
 PERIODS = {"8d": ("8D", "8-Day", "8-day",
                   "fixed day-of-year periods 1-8, 9-16, ..., 361-366 (the NASA 8-day "
                   "periods; the last one has 5-6 days)", "8-day"),
@@ -53,8 +68,13 @@ def summary(stem, per, daily_id):
     geo = [b for b in bands if b in ("chlor_a", "Kd_490")]
     s = (f"{Per} composites of {sensor} {prod.lower() if oc else prod} for the Gulf of "
          f"Mexico (18-31N, 98-78.5W), 1/96 degree (~1 km) plate carree grid, built from "
-         f"the daily dataset {daily_id}. Windows: {windows}; time is the window start "
-         f"date (time_coverage in each file gives start and end). Per pixel: the mean of "
+         f"the daily dataset {daily_id}. Windows: {windows}. Each time step is one "
+         f"composite and time is its start date: "
+         + ("an 8-day composite covers time to time + 7 days (the last period of each "
+            "year ends on 31 December); " if per == "8d" else
+            "a monthly composite covers the calendar month; ")
+         + f"the exact start and end dates are in each file name "
+         f"({L}&lt;start&gt;_&lt;end&gt;_GOM_{tag}_{code}.nc, listed at /erddap/files/{did_of(stem, per)}/). Per pixel: the mean of "
          f"the window's daily values, each day counted once"
          + (f" (geometric mean for {' and '.join(geo)}, arithmetic for the others)" if geo else "")
          + f". &lt;band&gt;_ndays = number of daily values used.")
@@ -70,6 +90,10 @@ def summary(stem, per, daily_id):
           f"band - clim" + ("; chlor_a_anom_log = log10(chlor_a/chlor_a_clim)." if oc else ".")
           + end)
     return s
+
+
+def did_of(stem, per):
+    return f"{stem}_{per}_gom"
 
 
 def ndays_block(b):
@@ -101,8 +125,16 @@ def make(stem, per):
                rf"<fileNameRegex>{L}\\d{{8}}_\\d{{8}}_GOM_{tag}_{code}\\.nc</fileNameRegex>", x)
     x = re.sub(r"<sourceName>\*\*\*fileName,.*?</sourceName>",
                rf"<sourceName>***fileName,timeFormat=yyyyMMdd,{L}(\\d{{8}})_\\d{{8}}_GOM_{tag}_{code}\\.nc,1</sourceName>", x)
-    x = re.sub(r'(<att name="long_name">)Time \(UTC date\)(</att>)',
-               r"\1Time (window start, UTC date)\2", x)
+    # time axis (the axis right after the ***fileName source), whatever the
+    # daily label (OC "Time (UTC date)", SST "... of the night granules")
+    x = re.sub(r'(\*\*\*fileName,.*?<att name="long_name">)[^<]*(</att>)',
+               r"\1Time (composite start date, UTC)\2"
+               + '\n            <att name="comment">'
+               + TIME_COMMENT[per].format(L=L, tag=tag, did=did).replace("<", "&lt;").replace(">", "&gt;")
+               + "</att>", x, count=1, flags=re.S)
+    # file browser: the file names carry each composite's start and end dates
+    x = re.sub(r"(\n(\s*)<fileTableInMemory>.*?</fileTableInMemory>)",
+               r"\1\n\2<accessibleViaFiles>true</accessibleViaFiles>", x, count=1)
     x = re.sub(r'<att name="title">.*?</att>',
                f'<att name="title">{sensor} {Per} {prod} with Anomalies, Gulf of Mexico, 1 km</att>', x)
     x = re.sub(r'<att name="summary">.*?</att>',
@@ -114,6 +146,7 @@ def make(stem, per):
     glob_part = re.sub(r'\n\s*<!-- per-file attributes.*?-->', "", glob_part)
     glob_part = re.sub(r'\n\s*<att name="[^"]+">null</att>', "", glob_part)
     nulls = "".join(f'\n        <att name="{a}">null</att>' for a in NULL_ATTS)
+    nulls += f'\n        <att name="time_coverage_resolution">{RESOLUTION[per]}</att>'
     glob_part = glob_part.replace("\n    </addAttributes>", nulls + "\n    </addAttributes>", 1)
     x = glob_part + rest
     # variables
@@ -162,7 +195,11 @@ def write_readme(stem, per, did, daily_id):
         f"pipeline (OC_PROCESS_vPY, branch moda-v2: `moda/make_composite.py --sensor {sen}",
         f"--period {code}`), built from the daily dataset {daily_id}.",
         "",
-        f"- Windows: {windows}. ERDDAP time = window start date.",
+        f"- Windows: {windows}. ERDDAP time = composite start date"
+        + (" (an 8-day composite covers time to time + 7 days; the last period of each\n"
+           "  year ends on 31 December)." if per == "8d" else " (the calendar month)."),
+        f"- Exact start and end dates: in each file name, listed at",
+        f"  https://erddap.marine.usf.edu/erddap/files/{did}/",
         "- Per pixel: mean of the window's daily values, each day counted once"
         + (f";\n  geometric mean for {' and '.join(geo)}, arithmetic otherwise." if geo else "."),
         f"- Bands: {', '.join(bands)} (float), each with `<band>_ndays` (days used).",
