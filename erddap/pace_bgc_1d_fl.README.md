@@ -1,9 +1,9 @@
-PACE OCI daily chlorophyll a, phytoplankton carbon, POC and PIC, West
-Florida, 1 km,
+PACE OCI daily chlorophyll a and phytoplankton carbon, West Florida, 1 km,
 from the new IMaRS Python pipeline (OC_PROCESS_vPY, branch moda-v2:
 `moda/make_daily_pace.py --product bgc`).
 
-- Bands: chlor_a, carbon_phyto, poc, pic, each in its own l2bin pass.
+- Bands: chlor_a, carbon_phyto, each in its own l2bin pass (poc and pic
+  were dropped 2026-12-29).
 - Grid: 1/96 deg plate carree, 24-31N, 89-79.5W (672 x 912): the MODIS GOM
   grid (moda_oc_1d_gom) cut to the florida box, same cell centres.
 - Method: NASA OB.DAAC PACE OCI L2 V3.2 (cut to the florida box), OCSSW

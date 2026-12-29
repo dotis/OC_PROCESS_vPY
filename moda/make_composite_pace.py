@@ -52,7 +52,7 @@ from make_daily_l3 import copy_atomic  # noqa: E402
 log = logging.getLogger("composite_pace")
 
 PRODUCTS = {"aop": ("AOP", ["Rrs", "avw", "nflh", "ABI"]),
-            "bgc": ("BGC", ["chlor_a", "carbon_phyto", "poc", "pic"]),
+            "bgc": ("BGC", ["chlor_a", "carbon_phyto"]),
             "iop": ("IOP", ["aph_442", "adg_442", "bbp_442", "bbp_s"])}
 COPY_ATTS = ("long_name", "units", "standard_name", "reference", "comment",
              "valid_min", "valid_max", "display_scale", "display_min", "display_max")

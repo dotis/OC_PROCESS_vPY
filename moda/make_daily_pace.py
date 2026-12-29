@@ -22,7 +22,7 @@ invalid, so each product gets its own pass (AOP: Rrs, all 172 bands, one
 pass). Passes per file:
   AOP: Rrs (3-D, 172 wavelengths), avw (apparent visible wavelength),
        flh pass nflh + Rrs_547 -> nflh, ABI
-  BGC: chlor_a, carbon_phyto, poc, pic
+  BGC: chlor_a, carbon_phyto (poc and pic dropped, user 2026-12-29)
   IOP: aph_442, adg_442, bbp_442, bbp_s (bbp spectral slope)
        (OCI band 442 nm; the user asked for "443")
 
@@ -66,9 +66,8 @@ PROFILES = {
         "flh": (C.FLH_FLAGUSE, ["nflh", "Rrs_547"], ["nflh"])}, abi=True),
     "bgc": dict(dir="BGC", ref=("main", "chlor_a", None), passes={
         "main": (C.FLAGUSE, ["chlor_a"], ["chlor_a"]),
-        "carbon_phyto": (C.FLAGUSE, ["carbon_phyto"], ["carbon_phyto"]),
-        "poc": (C.FLAGUSE, ["poc"], ["poc"]),
-        "pic": (C.FLAGUSE, ["pic"], ["pic"])}, abi=False),
+        "carbon_phyto": (C.FLAGUSE, ["carbon_phyto"], ["carbon_phyto"])},
+        abi=False),                                 # poc, pic dropped (user 2026-12-29)
     "iop": dict(dir="IOP", ref=("main", "aph_442", None), passes={
         "main": (C.FLAGUSE, ["aph_442"], ["aph_442"]),
         "adg_442": (C.FLAGUSE, ["adg_442"], ["adg_442"]),

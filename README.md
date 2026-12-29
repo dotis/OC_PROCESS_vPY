@@ -553,14 +553,15 @@ file of a dataset has them, together with the updated dataset XML.
    2024-03-05 on: same 1/96 grid as MODIS (florida box = MODIS rows 0-671,
    cols 864-1775) and same masking scheme (user 2026-12-25). AOP: Rrs, all
    172 bands, (wavelength, lat, lon); avw; nflh; ABI. BGC: chlor_a,
-   carbon_phyto, poc, pic. IOP: aph_442, adg_442, bbp_442, bbp_s. One l2bin
+   carbon_phyto (poc and pic dropped 2026-12-29, user: removed from the
+   code and stripped from the existing files). IOP: aph_442, adg_442, bbp_442, bbp_s. One l2bin
    pass per product. 966 days (AOP 49 GB, BGC 1.9 GB, IOP 1.4 GB) on bay4
    (`/mnt/bay4/florida/L3_1D_pace_v2`), copy on pgs (replaced the earlier
    Python files). In the nightly run, with NOAA-20/21 VIIRS L2 OC
    (`gom/L2_VJ1_r2022`, `gom/L2_VJ2_r2025`, GoM-box cuts on pgs).
    NASA spot-check 2026-12-28 (`pilot/compare_pace_nasa.py`, 8 days
    2024-06..2026-09, ours averaged to NASA's 4 km L3m DAY, aligned 4x4):
-   every band (chlor_a, carbon_phyto, poc, pic, aph/adg/bbp_442, bbp_s,
+   every band (chlor_a, carbon_phyto, poc, pic [since dropped], aph/adg/bbp_442, bbp_s,
    avw, nflh, Rrs 413-678) median ratio 0.999-1.002; on clean cells
    (STRAYLIGHT_MASK 0) r 0.96-1.00. Coverage ours/NASA ~1.6x (NASA's L3
    uses 16 flags; ours the MODIS scheme); nflh ~0.9x (same FLH mask).

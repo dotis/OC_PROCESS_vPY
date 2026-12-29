@@ -5,7 +5,7 @@ moda/make_daily_pace.py), published alongside the legacy PACE datasets
 (user 2026-12-28). Writes erddap/<id>.xml for:
   pace_rrs_1d_fl  Rrs, all 172 OCI bands (time, wavelength, lat, lon)  <- AOP files
   pace_aop_1d_fl  avw, nflh, ABI, STRAYLIGHT_MASK                       <- AOP files
-  pace_bgc_1d_fl  chlor_a, carbon_phyto, poc, pic, STRAYLIGHT_MASK      <- BGC files
+  pace_bgc_1d_fl  chlor_a, carbon_phyto, STRAYLIGHT_MASK                <- BGC files
   pace_iop_1d_fl  aph_442, adg_442, bbp_442, bbp_s, STRAYLIGHT_MASK     <- IOP files
 (ERDDAP needs every variable of a dataset on the same axes, so Rrs with its
 wavelength axis is its own dataset; rrs and aop read the same folder.)
@@ -63,13 +63,11 @@ DS = {
               ("ABI", "float", "Ocean Color", -0.05, 0.3, "Rainbow", "Linear")]),
     "pace_bgc_1d_fl": dict(
         dir="BGC", suite="BGC",
-        title="PACE OCI Daily Chlorophyll, Phytoplankton Carbon, POC and PIC, West Florida, 1 km",
-        summary=COMMON + " Bands: chlor_a, carbon_phyto (phytoplankton carbon), poc, pic.",
-        keywords="chlorophyll, chlor_a, phytoplankton carbon, POC, PIC",
+        title="PACE OCI Daily Chlorophyll and Phytoplankton Carbon, West Florida, 1 km",
+        summary=COMMON + " Bands: chlor_a, carbon_phyto (phytoplankton carbon).",
+        keywords="chlorophyll, chlor_a, phytoplankton carbon",
         vars=[("chlor_a", "float", "Ocean Color", 0.01, 20, "Rainbow", "Log"),
-              ("carbon_phyto", "float", "Ocean Color", 1, 1000, "Rainbow", "Log"),
-              ("poc", "short", "Ocean Color", 10, 1000, "Rainbow", "Log"),
-              ("pic", "short", "Ocean Color", 1e-5, 0.01, "Rainbow", "Log")]),
+              ("carbon_phyto", "float", "Ocean Color", 1, 1000, "Rainbow", "Log")]),
     "pace_iop_1d_fl": dict(
         dir="IOP", suite="IOP",
         title="PACE OCI Daily Inherent Optical Properties at 442 nm, West Florida, 1 km",
