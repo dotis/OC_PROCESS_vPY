@@ -667,8 +667,25 @@ file of a dataset has them, together with the updated dataset XML.
      OLCI (share/olci/product_alias.json); written as Kd_490. Settings in
      config.py (OLCI_*). Test day S3B 2026-01-21 vs PACE (1/96): nflh
      r 0.955 bias +0.085; nflh_adj bias -0.030.
-   - 2026 test run started 2026-12-31: 241 S3A + 255 S3B L1 granules,
-     2 x 10 workers, downloads ~40 MB/s total, ~2.5 h.
+   - 2026 TEST YEAR DONE 2026-12-31: L2 241 S3A + 255 S3B granules, all
+     stored, 0 failed (2 x 10 workers, downloads ~40 MB/s total, ~1 h 55
+     min); dailies S3A 131 ok / 110 empty (cloud), S3B 123 / 132, 0
+     failed, 9-13 good days per month per sensor all year, including
+     after NASA's EFR L2 ended (2.7 GB for the year). Evaluation
+     (`work/olci_2026_eval.py` -> `/mnt/bay2/scratch_moda_v2/
+     olci_flh_pilot/eval2026.txt`; OLCI averaged 4x4 to 1/96, vs PACE):
+     - chlor_a: median log10 ratio -0.001 (S3A) / +0.006 (S3B), r 0.98.
+     - nflh (l2gen): median scene bias +0.029 (S3A) / +0.047 (S3B), sd
+       ~0.06, larger in winter (+0.06..+0.09 Jan-Feb).
+     - nflh_adj: with one target (0.0455) the bias was -0.02..-0.05 in
+       Jun-Dec: PACE's clear-water nflh has a seasonal cycle (0.034 Apr
+       to 0.082 Sep). Target now monthly (config.OLCI_FLH_TARGET, PACE
+       2024-03..2026-12): median scene bias -0.004 (S3A) / -0.003 (S3B),
+       sd 0.037 / 0.035, monthly means within +-0.015 except Dec -0.027.
+       Caveat: the monthly targets come from PACE data that include 2026,
+       so this check is not fully independent.
+     - S3A and S3B never shared a day with enough overlap in 2026 (they
+       see south_fl on alternate days), so no same-day S3A/S3B check.
    - Plan: L1 EFR -> l2gen (OC suite + nflh), cropped to south_fl, all
      dates (S3A 2016-, S3B 2018-; ~4,600 granules, ~3.8 TB transient
      download, ~1 day on 24 cores) -> new L2 folders on pgs

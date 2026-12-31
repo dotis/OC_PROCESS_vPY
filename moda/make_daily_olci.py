@@ -36,8 +36,8 @@ Products written:
   nflh_adj: EXPERIMENTAL scene-corrected FLH (OLCI FLH pilot 2026-12-30):
         FLH from the binned Rrs 665/681/709 x F0 (flhraw pass, negatives
         kept), minus the scene's clear-water median (chlor_a < OLCI_CLEAR_CHL,
-        >= OLCI_MIN_CLEAR x 16 cells), plus OLCI_FLH_TARGET (PACE clear-water
-        nflh). All-fill when the scene has too little clear water.
+        >= OLCI_MIN_CLEAR x 16 cells), plus OLCI_FLH_TARGET[month] (PACE
+        clear-water nflh by calendar month). All-fill when too little clear water.
 No ABI (needs a 547 nm band; OLCI has 560) - to decide.
 
 Output: <S3A|S3B><yyyymmdd>_SOUTHFL_OC_1D.nc in /mnt/bay4/south_fl/
@@ -141,7 +141,7 @@ def f0_of(path):
         return {w: float(g[f"Rrs_{w}"].solar_irradiance) for w in FLH_BANDS}
 
 
-def nflh_adj(l3m_flh, f0):
+def nflh_adj(l3m_flh, f0, month):
     """Scene-corrected FLH (experimental). Returns (field, info dict)."""
     with Dataset(l3m_flh) as d:
         r = {w: M.read_var(d, f"Rrs_{w}") for w in FLH_BANDS}
@@ -151,9 +151,11 @@ def nflh_adj(l3m_flh, f0):
     clear = np.isfinite(flh) & (chl < C.OLCI_CLEAR_CHL)
     need = C.OLCI_MIN_CLEAR * 16
     if clear.sum() < need:
-        return np.full(flh.shape, np.nan), dict(n_clear=int(clear.sum()), anchor=None)
+        return np.full(flh.shape, np.nan), dict(n_clear=int(clear.sum()), anchor=None,
+                                                target=C.OLCI_FLH_TARGET[month])
     anchor = float(np.median(flh[clear]))
-    return flh - anchor + C.OLCI_FLH_TARGET, dict(n_clear=int(clear.sum()), anchor=anchor)
+    target = C.OLCI_FLH_TARGET[month]
+    return flh - anchor + target, dict(n_clear=int(clear.sum()), anchor=anchor, target=target)
 
 
 def copy_var(out, s, name=None):
@@ -208,11 +210,12 @@ def write_daily(path, l3ms, stray, adj, adj_info, ymd, inputs):
                 "IMaRS, not a NASA product. FLH computed from the binned Rrs_665, Rrs_681, "
                 "Rrs_709 (own l2bin pass: NASA's FLH mask without PRODWARN) x F0 (nLw681 minus the 665/709 linear baseline; negatives "
                 "kept), then shifted so that the scene's clear-water median (same-pass chlor_a < "
-                f"{C.OLCI_CLEAR_CHL} mg m-3) equals {C.OLCI_FLH_TARGET} (PACE OCI clear-water nflh, "
-                "south_fl, 2024-2026). Removes the per-scene offset from the atmospheric-"
+                f"{C.OLCI_CLEAR_CHL} mg m-3) equals the PACE OCI clear-water nflh for the calendar "
+                "month (south_fl, 2024-2026; this scene: attribute scene_target). Removes the per-scene offset from the atmospheric-"
                 "correction residual at 709 nm (OLCI FLH pilot, 2026-12-30). All fill when the "
                 f"scene has fewer than {C.OLCI_MIN_CLEAR * 16} clear-water cells.")
             a.scene_clear_cells = np.int32(adj_info["n_clear"])
+            a.scene_target = np.float32(adj_info["target"])
             a.scene_anchor = np.float32(adj_info["anchor"]) if adj_info["anchor"] is not None else np.float32(np.nan)
             a[:] = np.where(np.isfinite(adj), adj, -32767.0).astype("f4")
             m = out.createVariable("STRAYLIGHT_MASK", "i1", ("lat", "lon"), zlib=True,
@@ -320,9 +323,10 @@ def build_day(ymd, force=False):
         stray[valid & has_clean & ~same] = C.STRAY_MIXED
         stray[valid & same] = C.STRAY_CLEAN
         if l3ms.get("flhraw"):
-            adj, info = nflh_adj(l3ms["flhraw"], f0_of(inputs[0]))
+            adj, info = nflh_adj(l3ms["flhraw"], f0_of(inputs[0]), int(ymd[4:6]))
         else:
-            adj, info = np.full(ref.shape, np.nan), dict(n_clear=0, anchor=None)
+            adj, info = np.full(ref.shape, np.nan), dict(n_clear=0, anchor=None,
+                                                         target=C.OLCI_FLH_TARGET[int(ymd[4:6])])
         name = out_name(ymd)
         os.makedirs(SENSOR["master"], exist_ok=True)
         write_daily(f"{SENSOR['master']}/{name}", l3ms, stray, adj, info, ymd, inputs)

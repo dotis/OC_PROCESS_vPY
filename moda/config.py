@@ -292,7 +292,11 @@ OLCI_PGS = "/srv/pgs/rois2/south_fl/L3_1D_olci_v2"      # published copy
 OLCI_STATE = "/mnt/bay3/south_fl/state_olci_v2"
 OLCI_L2PROD = "aot_865 angstrom Rrs_vvv chlor_a Kd_490 nflh"   # NASA OLCI OC suite + nflh
 OLCI_RRS_BANDS = (400, 412, 443, 490, 510, 560, 620, 665, 674, 681)  # visible (user 2026-12-29)
-OLCI_FLH_TARGET = 0.0455     # clear-water nflh (PACE, pilot 2026-12-30) for the scene correction
+# Scene-correction target = PACE OCI clear-water nflh (PACE chlor_a < 0.2,
+# south_fl), median of daily medians by calendar month, 2024-03..2026-12
+# (2026-12-31; a single 0.0455 left a -0.02..-0.05 bias Jun-Dec 2026).
+OLCI_FLH_TARGET = {1: 0.0488, 2: 0.0458, 3: 0.0447, 4: 0.0337, 5: 0.0562, 6: 0.0678,
+                   7: 0.0661, 8: 0.0710, 9: 0.0815, 10: 0.0620, 11: 0.0548, 12: 0.0657}
 OLCI_CLEAR_CHL = 0.2         # mg m-3: clear-water pixels for the scene anchor
 OLCI_AREA_WEIGHTING = 1      # pixel box (3 = polygon: 27x slower at 250 m, same result; test 2026-12-31)
 OLCI_MIN_CLEAR = 300         # 1 km pilot cells; scaled x16 on the 1/384 grid
