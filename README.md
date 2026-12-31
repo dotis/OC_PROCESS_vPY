@@ -594,12 +594,90 @@ file of a dataset has them, together with the updated dataset XML.
    in the same cells). Tested on October 2025: AOP 8-day 48 s and month
    140 s, 4.7 GB RAM per worker, ~92 MB per file; BGC/IOP seconds, 3-4 MB.
    Anomaly layers to be added once the climatology exists.
-   Next: OLCI daily L3 (south_fl, 300 m; user 2026-12-29).
-   Legacy leftovers in the OLCI L2 folders (Mar-May 2026, legacy fetch;
-   not used, final files exist): `L2_OLCIS3A_R2022_0/OC` has 7
-   `S3A_OLCI_OLCIS3[AB]_L1_EFR.*.NRT.nc` (6 are Sentinel-3B data);
-   `L2_OLCIS3B_R2022_0/OC` has 4 `PACE_OCI.*.OC_AOP.V3_2.NRT.nc`. Ask the
-   user before removing.
+   Next: OLCI daily L3 (south_fl, 300 m; user 2026-12-29): chlor_a,
+   Kd_490, visible Rrs 400-681 (10 bands, no 709), MODIS masking scheme,
+   S3A and S3B separate. The legacy leftovers in the OLCI L2 folders (11
+   misnamed NRT files) were deleted 2026-12-29 (user OK).
+
+   **OLCI FLH pilot (2026-12-30, `work/olci_flh_pilot.py`, results in
+   `/mnt/bay2/scratch_moda_v2/olci_flh_pilot/`: report.txt, report2.txt,
+   scatter.png, maps_bloom.png).** NASA's OLCI L2 has no nflh. Pilot FLH
+   = nLw681 - linear baseline 665/709 (nLw = Rrs x F0), binned with
+   NASA's FLH mask on the MODIS grid, 32 days (2024-03 to 2026-02, the 2
+   clearest per month + 10 highest-nflh days), 42 OLCI scenes, compared
+   pixel by pixel with our MODIS and PACE nflh dailies.
+   - Against PACE: r 0.86-0.88, slope ~1.1, median bias +0.04 W m-2 um-1
+     sr-1. Against MODIS: slope ~2.1, but PACE against MODIS is 1.9 too
+     (MODIS nflh compresses the range in these coastal waters), so PACE
+     is the better reference.
+   - The offset is not one constant: -0.11 to +0.15 per scene; S3B ~0.05
+     lower than S3A on the same days; a step at an OLCI camera boundary
+     (~81.8W) in some S3A scenes. One global correction barely helps.
+   - Cause: the scene bias follows the clear-water FLH (r = 0.94) and the
+     clear-water nLw709 (r = -0.82; Rrs709 is negative in clear water,
+     an atmospheric-correction residual that lowers the baseline), not
+     aot_865 (r ~ 0).
+   - Round 2, per-scene correction: FLH - median(FLH where OLCI chlor_a
+     < 0.2, >= 300 px) + 0.0455 (PACE clear-water nflh, training days
+     only). Held-out scenes vs PACE: spread of scene biases 0.066 ->
+     0.027, pooled bias +0.046 -> -0.006 (vs MODIS 0.054 -> 0.021). Pixel
+     scatter within scenes (~0.04) and the camera step are not changed;
+     3 of 39 scenes have too little clear water.
+
+   **OLCI from L1 with our own l2gen (user 2026-12-30: keep the NASA
+   atmospheric correction, same way for all dates; not ESA L2/SNAP).**
+   - NASA's OLCI EFR L2 (R2022) ends 2026-04-14 (final and NRT); NASA's
+     L1 EFR (OB_DAAC, `OLCIS3[AB]_L1_EFR`, ~835 MB zip per granule) runs
+     to the present. L1 archive gaps: S3A 2018-19 ~176 granules/yr over
+     south_fl vs ~243 L2/yr; NR and NT versions of the same granule.
+   - Test granule 2024-12-02 S3A: our l2gen (OCSSW 8.2.3, NASA defaults,
+     getanc MERRA2/CMC) reproduces NASA's R2022 L2 exactly (Rrs all
+     bands, chlor_a, aot_865: r = 1.0000, median difference 0; 98% of
+     flags identical). l2gen makes nflh for OLCI on request (l2prod +=
+     nflh; NASA leaves it out of the OLCI suite), with the same 681 vs
+     665/709 definition as the pilot. ~7 min per granule cropped to
+     south_fl. Needed `update_luts common` (leap-second tables into
+     `ocssw_pace/var`); environment OCSSWROOT, OCDATAROOT, LIB3_BIN=
+     $OCSSWROOT/opt/bin, OCVARROOT=$OCSSWROOT/var.
+   - l2gen CLAMPS negative nflh to 0 at L2 (valid_min = 0) AND sets
+     PRODWARN on exactly those pixels (2026-01-08 S3A: 150,718 of 151,176
+     PRODWARN pixels sit at the floor). PRODWARN is in NASA's FLH mask,
+     so negative-FLH pixels drop out of L3 nflh altogether. This is why
+     NASA's (and our) MODIS and PACE nflh never reach 0; our nflh comment
+     "negatives kept" is misleading - to be reworded. Adding nflh to the
+     OLCI l2prod therefore raises PRODWARN (12% vs NASA's 0.1% on that
+     granule); the other flag differences vs NASA's R2022 L2 (COASTZ,
+     OPSHAL, LAND 0.7%) come from OCSSW 8.2.3's newer land/bathymetry
+     files. Rrs r = 1.0000 on 8 granules Jan 2026 (same MERRA2/CMC
+     ancillary as NASA).
+   - Grid test: l2bin Q + l3mapgen qkm give 864 x 1344 cells nested
+     exactly 4x4 in the MODIS cells. l2bin area_weighting=3 (MODIS) takes
+     330 s per pass per granule at 250 m; area_weighting=1 takes 12 s and
+     gives the same chlor_a (median 0.0000, 90% within +-0.25%, 0.2% of
+     cells > 5%): OLCI uses 1 (config.OLCI_AREA_WEIGHTING), rowgroup=900.
+   - DRAFT code 2026-12-31: `moda/process_olci_l2.py` (CMR OB_DAAC L1 EFR,
+     NT over NR, getanc, l2gen cropped to the box + 0.05 deg, read check,
+     store on pgs `south_fl/L2_OLCIS3<A|B>_l2gen/S3A_OLCI_EFR.<start>.
+     L2.OC.nc`, L1 deleted; state work/olci_l2/<sensor>.csv) and
+     `moda/make_daily_olci.py` (passes main chlor_a, kd Kd_490, rrs 10
+     bands, flh nflh, flhraw Rrs 665/681/709 + chlor_a with the FLH mask
+     minus PRODWARN -> nflh_adj, stray; output bay4 `south_fl/
+     L3_1D_olci_v2/<S3A|S3B>/<S3A|S3B><ymd>_SOUTHFL_OC_1D.nc`, copy on
+     pgs; ~12 MB/day, 2-3 min/day). l3mapgen names Kd_490 "Kd490" for
+     OLCI (share/olci/product_alias.json); written as Kd_490. Settings in
+     config.py (OLCI_*). Test day S3B 2026-01-21 vs PACE (1/96): nflh
+     r 0.955 bias +0.085; nflh_adj bias -0.030.
+   - 2026 test run started 2026-12-31: 241 S3A + 255 S3B L1 granules,
+     2 x 10 workers, downloads ~40 MB/s total, ~2.5 h.
+   - Plan: L1 EFR -> l2gen (OC suite + nflh), cropped to south_fl, all
+     dates (S3A 2016-, S3B 2018-; ~4,600 granules, ~3.8 TB transient
+     download, ~1 day on 24 cores) -> new L2 folders on pgs
+     (`/srv/pgs/rois2/south_fl/`); NASA's R2022 L2 stays as it is. Daily
+     L3 on the 1/384 degree grid (nested 4x4 in the MODIS grid) with
+     `nflh` (l2gen, clamped like MODIS/PACE) and a per-scene corrected
+     FLH from the unclamped binned Rrs. Test on 2026 first (covers the
+     months after NASA's L2 ended and overlaps it Jan-Apr), full run
+     after the 2027-01-06 power shutdown.
 8. Grids (user 2026-12-22), after the current sensors are done:
    - VIIRS at its native 750 m: rebuild VIIRS-SNPP OC/SST on a 750 m grid,
      and build NOAA-20 and NOAA-21 (L2 fetch after PACE/OLCI) on 750 m.
@@ -607,7 +685,8 @@ file of a dataset has them, together with the updated dataset XML.
      is too big and slow). Extent: keep the current OLCI products' extent
      = the published OLCI daily means (`florida/MEAN_1D_OLCI`, ERDDAP
      `s3a/s3b_olci_1d_florida`): 83.25-79.75W, 24.0-26.25N (user
-     2026-12-22). Inside the florida L2 cut box, so no re-fetch needed.
+     2026-12-22). (Was: inside the florida L2 cut box, so no re-fetch
+     needed; superseded 2026-12-30 by our own l2gen from L1, above.)
      Not chosen: legacy mosaics (89-79.36W, 24-30.2N), old-python
      `sfl/L3_1D_s3a_v2` (89-78.5W, 24-31N).
 

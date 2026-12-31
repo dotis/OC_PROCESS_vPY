@@ -279,6 +279,23 @@ PACE_STATE = "/mnt/bay3/florida/state_pace_v2"
 PACE_AREA_WEIGHTING = 3                                 # as MODIS OC
 PACE_START = "2024-03-05"                 # PACE OCI first L2 (CMR)
 OLCI_START = "2016-04-01"                 # OLCI S3A first EFR L2 (S3B from 2018-04-25)
+# ---------------------------------------------------------------- OLCI (south_fl, 300 m)
+# User 2026-12-22/29/30: south_fl box = the published OLCI daily means'
+# extent; L2 made by our own l2gen from NASA L1 EFR (NASA's EFR L2 ends
+# 2026-04-14; same atmospheric correction as NASA, same way for all dates).
+# Grid: 1/384 deg (l2bin Q, l3mapgen qkm), nested 4x4 in the MODIS grid
+# (box = MODIS GOM rows 456-671, cols 1416-1751).
+OLCI_BOX = dict(west=-83.25, south=24.0, east=-79.75, north=26.25)
+OLCI_L2_ROOT = "/srv/pgs/rois2/south_fl"                # + /L2_OLCIS3<A|B>_l2gen
+OLCI_MASTER = "/mnt/bay4/south_fl/L3_1D_olci_v2"        # + /S3A, /S3B
+OLCI_PGS = "/srv/pgs/rois2/south_fl/L3_1D_olci_v2"      # published copy
+OLCI_STATE = "/mnt/bay3/south_fl/state_olci_v2"
+OLCI_L2PROD = "aot_865 angstrom Rrs_vvv chlor_a Kd_490 nflh"   # NASA OLCI OC suite + nflh
+OLCI_RRS_BANDS = (400, 412, 443, 490, 510, 560, 620, 665, 674, 681)  # visible (user 2026-12-29)
+OLCI_FLH_TARGET = 0.0455     # clear-water nflh (PACE, pilot 2026-12-30) for the scene correction
+OLCI_CLEAR_CHL = 0.2         # mg m-3: clear-water pixels for the scene anchor
+OLCI_AREA_WEIGHTING = 1      # pixel box (3 = polygon: 27x slower at 250 m, same result; test 2026-12-31)
+OLCI_MIN_CLEAR = 300         # 1 km pilot cells; scaled x16 on the 1/384 grid
 NIGHTLY_PACE_NRT_DAYS = 60               # NRT window for PACE (finals lag weeks)
 CLIM_VERSION = "clim_v3"                 # bump when the method changes (v3 2026-12-19: nflh/ABI NASA FLH mask, negatives kept)
                                          # v2: all-sky par, par not straylight-screened
