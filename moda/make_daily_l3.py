@@ -123,7 +123,7 @@ def bin_and_map(flist, work, tag, flaguse, prods, aw=None):
     l3b, l3m = f"{work}/{tag}_l3b.nc", f"{work}/{tag}_l3m.nc"
     with open(f"{work}/{tag}_l2bin.par", "w") as f:
         f.write(f"ifile={flist}\nofile={l3b}\nresolution=1\n"
-                f"l3bprod={','.join(prods)}\nflaguse={flaguse}\n"
+                f"l3bprod={C.l3bprod(prods)}\nflaguse={flaguse}\n"
                 f"area_weighting={aw or P['area_weighting']}\nprodtype=regional\n"
                 f"latnorth={C.BOX['north']}\nlatsouth={C.BOX['south']}\n"
                 f"loneast={C.BOX['east']}\nlonwest={C.BOX['west']}\n")
@@ -152,7 +152,8 @@ def bin_and_map(flist, work, tag, flaguse, prods, aw=None):
 
 def read_var(ds, name):
     """Float array, fill -> NaN. nflh is read without the valid_min/valid_max
-    cut (OCSSW's valid_min would drop every negative nflh)."""
+    cut (files from before 2027-01-01 carry valid_min -32766; negative nflh is
+    now excluded at L2, see config.L2BIN_RANGE)."""
     v = ds[name]
     if name != "nflh":
         return np.ma.filled(v[:].astype("f8"), np.nan)
@@ -248,6 +249,7 @@ def write_daily(path, l3ms, stray, abi, ymd, inputs):
             l2bin_flaguse=C.FLAGUSE,
             l2bin_flaguse_par=C.PAR_FLAGUSE,
             l2bin_flaguse_flh=C.FLH_FLAGUSE,
+            l2bin_range_flh=C.L2BIN_RANGE["nflh"],
             l2bin_area_weighting=np.int32(P["area_weighting"]),
             l2bin_pass_groups="; ".join(f"{t}: {','.join(v)}"
                                         for t, v in P["bin_groups"].items()),
@@ -426,7 +428,7 @@ def build_day(ymd, force=False):
         if "par" in P["bin_groups"]:
             st["par_pass"] = C.PAR_FLAGUSE
         if "flh" in P["bin_groups"]:
-            st["flh_pass"] = C.FLH_FLAGUSE
+            st["flh_pass"] = C.FLH_PASS_ID
     except EmptyDay as e:
         st.update(status="empty", note=str(e))
     except Exception as e:  # noqa: BLE001 - recorded, retried next run
@@ -594,7 +596,7 @@ def write_flh_update(src_path, out_path, flh_l3m):
                 o.setncatts(att)
                 o[:] = v[:]
         g = {k: src.getncattr(k) for k in src.ncattrs()}
-        g.update(l2bin_flaguse_flh=C.FLH_FLAGUSE,
+        g.update(l2bin_flaguse_flh=C.FLH_FLAGUSE, l2bin_range_flh=C.L2BIN_RANGE["nflh"],
                  flh_updated=dt.datetime.utcnow().strftime("%Y-%m-%dT%H:%M:%SZ"),
                  flh_updated_note=(
                      "nflh and ABI replaced by the flh pass with NASA's L3 FLH "
@@ -622,7 +624,7 @@ def patch_flh(ymd, force=False):
         return dict(date=ymd, status="skip", reason="no-state")
     if st.get("status") != "ok" or not os.path.exists(fast):
         return dict(date=ymd, status="skip", reason=f"status-{st.get('status')}")
-    if st.get("flh_pass") == C.FLH_FLAGUSE and not force:
+    if st.get("flh_pass") == C.FLH_PASS_ID and not force:
         return dict(date=ymd, status="skip", reason="flh-current")
     inputs, bad = check_inputs(day_inputs(ymd))
     if [os.path.basename(f) for f in inputs] != st.get("inputs"):
@@ -642,7 +644,7 @@ def patch_flh(ymd, force=False):
         write_flh_update(fast, fast, l3m)          # fast.part -> rename (src closed first)
         copy_atomic(fast, f"{P['master']}/{name}")
         st["published"] = publish(fast, name)
-        st.update(flh_pass=C.FLH_FLAGUSE, flh_empty=l3m is None,
+        st.update(flh_pass=C.FLH_PASS_ID, flh_empty=l3m is None,
                   flh_updated=dt.datetime.utcnow().strftime("%Y-%m-%dT%H:%M:%SZ"))
         tmp = state_path(ymd) + ".part"
         with open(tmp, "w") as f:

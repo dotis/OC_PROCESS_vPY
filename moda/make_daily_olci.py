@@ -115,7 +115,7 @@ def bin_and_map(flist, work, tag, flaguse, prods):
     l3b, l3m = f"{work}/{tag}_l3b.nc", f"{work}/{tag}_l3m.nc"
     with open(f"{work}/{tag}_l2bin.par", "w") as f:
         f.write(f"ifile={flist}\nofile={l3b}\nresolution=Q\n"
-                f"l3bprod={','.join(prods)}\nflaguse={flaguse}\n"
+                f"l3bprod={C.l3bprod(prods)}\nflaguse={flaguse}\n"
                 f"area_weighting={C.OLCI_AREA_WEIGHTING}\nrowgroup=900\nprodtype=regional\n"
                 f"latnorth={b['north']}\nlatsouth={b['south']}\n"
                 f"loneast={b['east']}\nlonwest={b['west']}\n")

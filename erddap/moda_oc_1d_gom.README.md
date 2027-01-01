@@ -15,7 +15,8 @@ climatology and anomaly layers, from the new IMaRS Python pipeline
   ATMWARN,HISOLZEN,NAVFAIL,FILTER,HIGLINT,PRODWARN,MODGLINT; since
   2026-12-19). With the 3-flag mask nflh was 11-26% above NASA's 8-day
   product; with NASA's mask it is within ~2% (r 0.96), with fewer cells.
-  Negative nflh values are valid data.
+  Negative nflh is not valid: L2 pixels with nflh < 0 are excluded before
+  binning (l2bin nflh=0:100; since 2027-01-01), as in NASA's current processing.
 - Bands: chlor_a, Kd_490, Rrs_667, nflh, par, ABI (Hu and Feng 2016).
   Kd_490, Rrs_667, nflh, par stored as packed shorts, served as float.
 - STRAYLIGHT_MASK (IMaRS, non-standard): 0 clean, 1 mixed, 2 straylight

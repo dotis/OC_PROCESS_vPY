@@ -37,7 +37,7 @@ COMMON = (
 
 FLH = ("nflh and ABI (Algal Bloom Index, Hu and Feng 2016, from nflh and Rrs at "
        "547 nm of the same pass) are binned in their own pass with NASA's L3 FLH "
-       "mask (flaguse " + C.FLH_FLAGUSE + "); negative nflh values are valid data.")
+       "mask (flaguse " + C.FLH_FLAGUSE + "); negative nflh is not valid (l2gen sets it to 0 and flags PRODWARN, which this mask excludes).")
 
 DS = {
     "pace_rrs_1d_fl": dict(

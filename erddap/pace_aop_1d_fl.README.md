@@ -4,7 +4,7 @@ from the new IMaRS Python pipeline (OC_PROCESS_vPY, branch moda-v2:
 `moda/make_daily_pace.py --product aop`).
 
 - avw: own l2bin pass, product mask.
-- nflh: NASA's L3 FLH mask (19 flags), negative values kept as valid data.
+- nflh: NASA's L3 FLH mask (19 flags), negative nflh not valid (l2gen sets it to 0 + PRODWARN, excluded by the mask).
   ABI (Hu and Feng 2016) from nflh and Rrs, same mask.
 - Grid: 1/96 deg plate carree, 24-31N, 89-79.5W (672 x 912): the MODIS GOM
   grid (moda_oc_1d_gom) cut to the florida box, same cell centres.

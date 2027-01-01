@@ -87,7 +87,7 @@ def summary(stem, per, daily_id):
               "PAR (binned without the cloud mask, as NASA's L3 PAR).")
         if "nflh" in bands:
             s += (" nflh and ABI come from a daily pass with NASA's L3 FLH mask (see the "
-                  "daily dataset); negative nflh values are valid data.")
+                  "daily dataset); negative nflh is not valid (excluded at Level-2 before binning).")
     s += (f" Each composite carries the matching {clim} climatological mean (base {base}, "
           f"per-year means first) as &lt;band&gt;_clim and the anomaly &lt;band&gt;_anom = "
           f"band - clim" + ("; chlor_a_anom_log = log10(chlor_a/chlor_a_clim)." if oc else ".")

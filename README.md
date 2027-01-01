@@ -167,13 +167,21 @@ each pixel over its exact footprint polygon, weighted by overlap area.
   the old count). chlor_a/Kd/Rrs agree with NASA within ~1% with the short
   mask, so they keep it. ABI is computed from that pass's nflh and Rrs_547,
   so it needs no separate screen.
-- **Negative nflh is valid data.** OCSSW writes nflh with valid_min = -26470
-  (packed, = +0.00005), and netCDF readers that apply it drop every negative
-  value; before 2026-12-19 our composites/climatologies did, biasing nflh
-  high (2–10% of cells per day). The dailies now carry valid_min = -32766
-  and the code reads nflh without the cut. NASA's R2022.0.3 L2 clamps nflh
-  at ~0 (2024 files have no negatives), unlike earlier processing (down to
-  -0.5).
+- **Negative nflh is not valid** (user 2027-01-01; replaces "negative nflh
+  is valid data", 2026-12-19). NASA's current processing (MODIS R2022.0.3
+  for 2022+, PACE, and our OLCI l2gen) clamps negative nflh to 0 at L2 and
+  flags PRODWARN, which the FLH mask excludes. The older MODIS L2 (R2022.0,
+  2002-2021) still carries negative nflh: 2-7% of daily L3 cells per year
+  (to -0.5; 0% from 2022), which also lowered the base-period climatology
+  and may explain part of the "late-2023 nflh rise". Fix: l2bin's range
+  syntax drops L2 pixels with nflh < 0 before binning in every pass that
+  bins nflh (`config.L2BIN_RANGE`, l3bprod `nflh=0:100`); test 2018-08-15:
+  30,969 negative cells -> 0, every cell >= 0 kept, bins that mixed
+  positive and negative pixels keep the positive ones (median 0.038 ->
+  0.042). nflh valid_min back to OCSSW's -26470 (+0.00005). Climatology
+  clim_v4. Rebuild script: `work/nflh_neg_rebuild_20270102.sh` (MODIS flh
+  pass for the whole record, clim, anomalies, composites, push; PACE nflh
+  attributes only, its data have no negatives).
 
 ### 3.4 Software: OCSSW 8.2.3 (`/srv/yin/dotis/ocssw_pace`, tag V2026.6)
 `area_weighting` fails in `/opt/ocssw` (7.0.3) on the OBPG-cut `.x` L2

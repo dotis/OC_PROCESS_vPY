@@ -13,7 +13,7 @@ same cell centres). l2bin resolution=1 + l3mapgen 1km interp=area, as MODIS.
 
 Masking (user 2026-12-25: same scheme as MODIS):
   - products: flaguse = config.FLAGUSE (LAND,CLDICE,HIGLINT), area_weighting=3;
-  - nflh (and ABI): NASA's L3 FLH mask (config.FLH_FLAGUSE), negatives kept;
+  - nflh (and ABI): NASA's L3 FLH mask (config.FLH_FLAGUSE), negative nflh excluded at L2 (config.L2BIN_RANGE);
   - STRAYLIGHT_MASK 0/1/2: the reference product's pass re-binned with
     +STRAYLIGHT and compared, as for MODIS (reference: AOP Rrs at 547 nm,
     BGC chlor_a, IOP aph_442). Bands are NOT straylight-masked.
@@ -109,7 +109,7 @@ def bin_and_map(flist, work, tag, flaguse, prods):
     l3b, l3m = f"{work}/{tag}_l3b.nc", f"{work}/{tag}_l3m.nc"
     with open(f"{work}/{tag}_l2bin.par", "w") as f:
         f.write(f"ifile={flist}\nofile={l3b}\nresolution=1\n"
-                f"l3bprod={','.join(prods)}\nflaguse={flaguse}\n"
+                f"l3bprod={C.l3bprod(prods)}\nflaguse={flaguse}\n"
                 f"area_weighting={C.PACE_AREA_WEIGHTING}\nprodtype=regional\n"
                 f"latnorth={b['north']}\nlatsouth={b['south']}\n"
                 f"loneast={b['east']}\nlonwest={b['west']}\n")

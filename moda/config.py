@@ -120,9 +120,29 @@ FLH_FLAGUSE = ("ATMFAIL,LAND,HILT,HISATZEN,STRAYLIGHT,CLDICE,COCCOLITH,LOWLW,"
 FLH_COMMENT = (
     "Binned in its own l2bin pass with NASA's L3 FLH mask, flaguse="
     + FLH_FLAGUSE + " (nflh is very sensitive to straylight and imperfect "
-    "atmospheric correction). Negative values are valid data (kept, as in "
-    "NASA's products). Other bands use flaguse=" + FLAGUSE + ".")
-NFLH_VALID_MIN = -32766          # packed; keeps negatives (OCSSW's -26470 = +0.00005)
+    "atmospheric correction). Negative nflh is not valid: L2 pixels with "
+    "nflh < 0 are excluded before binning (l2bin l3bprod nflh=0:100), as in "
+    "NASA's current processing (R2022.0.3 and PACE: l2gen clamps negative "
+    "nflh to 0 and flags PRODWARN, which this mask excludes). Other bands "
+    "use flaguse=" + FLAGUSE + ".")
+# Negative nflh is not valid (user 2027-01-01). Older MODIS L2 (R2022.0 for
+# 2002-2021) still carries negative nflh (2-7% of daily L3 cells, to -0.5);
+# R2022.0.3 (2022+), PACE and our OLCI l2gen clamp + PRODWARN. l2bin's range
+# syntax drops those L2 pixels before binning (test 2018-08-15: 30,969
+# negative cells -> 0, every cell >= 0 kept, mixed bins keep their positive
+# pixels). Applied in every l2bin pass that bins nflh.
+L2BIN_RANGE = {"nflh": "nflh=0:100"}
+
+
+def l3bprod(prods):
+    """l2bin l3bprod with value ranges (L2BIN_RANGE); l3mapgen takes plain names."""
+    return ",".join(L2BIN_RANGE.get(p, p) for p in prods)
+
+
+FLH_PASS_ID = FLH_FLAGUSE + " " + L2BIN_RANGE["nflh"]   # state marker for --flh-only
+
+
+NFLH_VALID_MIN = -26470          # packed = +0.00005, OCSSW's own valid_min (negatives not valid, user 2027-01-01)
 BIN_GROUPS = {"main": ["chlor_a", "Kd_490", "Rrs_667", "par"],
               "flh": ["nflh", "Rrs_547"],
               "par": ["par"]}
@@ -305,7 +325,7 @@ OLCI_MIN_CLEAR = 300         # 1 km pilot cells; scaled x16 on the 1/384 grid
 # day, 2.0 M pixels, all waters). ABI median -0.3% vs true 547 (user 2027-01-01).
 OLCI_ABI_547_FROM_560 = (0.985, 0.00042)
 NIGHTLY_PACE_NRT_DAYS = 60               # NRT window for PACE (finals lag weeks)
-CLIM_VERSION = "clim_v3"                 # bump when the method changes (v3 2026-12-19: nflh/ABI NASA FLH mask, negatives kept)
+CLIM_VERSION = "clim_v4"                 # bump when the method changes (v3 2026-12-19: nflh/ABI NASA FLH mask; v4 2027-01-01: negative nflh excluded at L2)
                                          # v2: all-sky par, par not straylight-screened
 ANOM_SIGNIFICANT_DIGITS = 3   # *_clim/*_anom layers in L3 files (size; <=0.05% rounding)
 MASTER_CLIM_DIR = f"{MASTER_ROOT}/L3_CLIM_moda_v2/OC"   # local master
