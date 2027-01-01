@@ -38,7 +38,12 @@ Products written:
         kept), minus the scene's clear-water median (chlor_a < OLCI_CLEAR_CHL,
         >= OLCI_MIN_CLEAR x 16 cells), plus OLCI_FLH_TARGET[month] (PACE
         clear-water nflh by calendar month). All-fill when too little clear water.
-No ABI (needs a 547 nm band; OLCI has 560) - to decide.
+ABI (user 2027-01-01): Hu and Feng (2016) with nflh and Rrs_547, as for MODIS/
+PACE, from the flh pass (nflh + Rrs_560). OLCI has no 547 nm band, so
+Rrs_547 is estimated from Rrs_560 by a linear fit to PACE OCI south_fl
+(config.OLCI_ABI_547_FROM_560; 2024-2026, 2.0 M pixels): ABI within -0.3%
+median (p5/p95 -2.5%/+3.2%) of ABI with the true 547 band, vs +2.6% using
+Rrs_560 unchanged.
 
 Output: <S3A|S3B><yyyymmdd>_SOUTHFL_OC_1D.nc in /mnt/bay4/south_fl/
 L3_1D_olci_v2/<S3A|S3B> (master), copy on pgs. Rebuilt only when the input
@@ -74,7 +79,7 @@ PASSES = {                       # tag -> (flaguse, l2bin products, written as-i
     "main": (C.FLAGUSE, ["chlor_a"], ["chlor_a"]),
     "kd": (C.FLAGUSE, ["Kd_490"], ["Kd_490"]),
     "rrs": (C.FLAGUSE, RRS, RRS),
-    "flh": (C.FLH_FLAGUSE, ["nflh"], ["nflh"]),
+    "flh": (C.FLH_FLAGUSE, ["nflh", "Rrs_560"], ["nflh"]),   # Rrs_560 only feeds ABI
     # nflh_adj: FLH mask without PRODWARN. l2gen sets PRODWARN exactly where it
     # clamps a negative nflh (test 2026-01-08: 150,718 of 151,176 PRODWARN pixels),
     # so the full mask would drop every negative-FLH pixel and bias the scene's
@@ -169,7 +174,7 @@ def copy_var(out, s, name=None):
     return o
 
 
-def write_daily(path, l3ms, stray, adj, adj_info, ymd, inputs):
+def write_daily(path, l3ms, stray, adj, adj_info, abi, ymd, inputs):
     tmp = path + ".part"
     if os.path.exists(tmp):
         os.remove(tmp)
@@ -202,6 +207,15 @@ def write_daily(path, l3ms, stray, adj, adj_info, ymd, inputs):
                                      "l2gen and flagged PRODWARN, so they drop out under the FLH mask, as for MODIS "
                                      "and PACE nflh). Binned in its own l2bin pass "
                                      "with NASA's L3 FLH mask, flaguse=" + C.FLH_FLAGUSE + ".")
+            a = out.createVariable("ABI", "f4", ("lat", "lon"), zlib=True, complevel=4,
+                                   shuffle=True, fill_value=np.float32(-32767.0))
+            a.long_name = "Algal Bloom Index"
+            a.units = "W m^-2 um^-1 sr^-1"
+            s, i = C.OLCI_ABI_547_FROM_560
+            a.comment = (M.ABI_COMMENT + f" OLCI has no 547 nm band: Rrs_547 = {s} * Rrs_560 "
+                         f"{i:+.5f} (linear fit, PACE OCI Rrs_547.4 vs Rrs_560.1, south_fl 2024-2026), "
+                         "Rrs_560 from the flh pass.")
+            a[:] = np.where(np.isfinite(abi), abi, -32767.0).astype("f4")
             a = out.createVariable("nflh_adj", "f4", ("lat", "lon"), zlib=True, complevel=4,
                                    shuffle=True, fill_value=np.float32(-32767.0))
             a.long_name = "Normalized Fluorescence Line Height, scene-corrected (EXPERIMENTAL)"
@@ -322,6 +336,12 @@ def build_day(ymd, force=False):
         stray[valid & ~has_clean] = C.STRAY_ONLY
         stray[valid & has_clean & ~same] = C.STRAY_MIXED
         stray[valid & same] = C.STRAY_CLEAN
+        if l3ms.get("flh"):
+            with Dataset(l3ms["flh"]) as d:
+                s, i = C.OLCI_ABI_547_FROM_560
+                abi = M.calc_abi(M.read_var(d, "nflh"), s * M.read_var(d, "Rrs_560") + i)
+        else:
+            abi = np.full(ref.shape, np.nan)
         if l3ms.get("flhraw"):
             adj, info = nflh_adj(l3ms["flhraw"], f0_of(inputs[0]), int(ymd[4:6]))
         else:
@@ -329,7 +349,7 @@ def build_day(ymd, force=False):
                                                          target=C.OLCI_FLH_TARGET[int(ymd[4:6])])
         name = out_name(ymd)
         os.makedirs(SENSOR["master"], exist_ok=True)
-        write_daily(f"{SENSOR['master']}/{name}", l3ms, stray, adj, info, ymd, inputs)
+        write_daily(f"{SENSOR['master']}/{name}", l3ms, stray, adj, info, abi, ymd, inputs)
         st["published"] = publish(f"{SENSOR['master']}/{name}", name)
         st.update(status="ok", n_valid_chl=int(valid.sum()), flh_clear_cells=info["n_clear"],
                   flh_anchor=info["anchor"], empty_passes=[t for t, f in l3ms.items() if f is None])

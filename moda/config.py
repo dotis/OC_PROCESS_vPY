@@ -300,6 +300,10 @@ OLCI_FLH_TARGET = {1: 0.0488, 2: 0.0458, 3: 0.0447, 4: 0.0337, 5: 0.0562, 6: 0.0
 OLCI_CLEAR_CHL = 0.2         # mg m-3: clear-water pixels for the scene anchor
 OLCI_AREA_WEIGHTING = 1      # pixel box (3 = polygon: 27x slower at 250 m, same result; test 2026-12-31)
 OLCI_MIN_CLEAR = 300         # 1 km pilot cells; scaled x16 on the 1/384 grid
+# OLCI ABI: Rrs_547 estimated from Rrs_560 (OLCI has no 547 band); linear fit
+# Rrs_547.4 = s * Rrs_560.1 + i on PACE OCI south_fl dailies 2024-2026 (every 6th
+# day, 2.0 M pixels, all waters). ABI median -0.3% vs true 547 (user 2027-01-01).
+OLCI_ABI_547_FROM_560 = (0.985, 0.00042)
 NIGHTLY_PACE_NRT_DAYS = 60               # NRT window for PACE (finals lag weeks)
 CLIM_VERSION = "clim_v3"                 # bump when the method changes (v3 2026-12-19: nflh/ABI NASA FLH mask, negatives kept)
                                          # v2: all-sky par, par not straylight-screened

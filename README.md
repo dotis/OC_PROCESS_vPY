@@ -686,6 +686,16 @@ file of a dataset has them, together with the updated dataset XML.
        so this check is not fully independent.
      - S3A and S3B never shared a day with enough overlap in 2026 (they
        see south_fl on alternate days), so no same-day S3A/S3B check.
+   - ABI added (user 2027-01-01): Hu and Feng (2016) from the flh pass
+     (nflh + Rrs_560). OLCI has no 547 nm band, so Rrs_547 = 0.985 *
+     Rrs_560 + 0.00042 (config.OLCI_ABI_547_FROM_560; fit to PACE OCI
+     Rrs_547.4 vs Rrs_560.1, south_fl 2024-2026, 2.0 M pixels). With PACE
+     nflh this gives ABI -0.3% median (p5/p95 -2.5%/+3.2%) vs the true
+     547 band; Rrs_560 unchanged would give +2.6%. ABI inherits l2gen
+     nflh's positive bias (test S3B 2026-01-21 vs PACE ABI: r 0.88,
+     median +0.069). The 2026 dailies need rebuilding (--force) to get ABI.
+   - User 2027-01-01: full record approved for after the power shutdown;
+     OLCI goes on ERDDAP once the record is built.
    - Plan: L1 EFR -> l2gen (OC suite + nflh), cropped to south_fl, all
      dates (S3A 2016-, S3B 2018-; ~4,600 granules, ~3.8 TB transient
      download, ~1 day on 24 cores) -> new L2 folders on pgs
